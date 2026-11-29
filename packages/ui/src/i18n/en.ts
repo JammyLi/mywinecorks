@@ -222,7 +222,7 @@ export const en = {
     'Removes everything in one area. The whole database is backed up first; numbers are not reused, so old labels never clash.',
   'data.scope.inventory': 'Inventory',
   'data.scope.inventory.desc':
-    'All wines, cases, bottles, purchases, market prices, photos, lists and stocktakes.',
+    'All wines, cases, bottles, purchases, market prices, photos, lists, stocktakes, orders and 寄放 (storage) records. Customers and cellars stay.',
   'data.scope.cellars': 'Cellars',
   'data.scope.cellars.desc': 'All cellars, lockers and racks. Only when no bottles or cases are stored.',
   'data.scope.users': 'Users',
@@ -248,6 +248,8 @@ export const en = {
   'data.n.prices': 'Prices',
   'data.n.lists': 'Lists',
   'data.n.photos': 'Photos',
+  'data.n.orders': 'Orders',
+  'data.n.storageDocs': 'Storage receipts',
   'data.n.cellars': 'Cellars',
   'data.n.lockers': 'Lockers',
   'data.n.racks': 'Racks',

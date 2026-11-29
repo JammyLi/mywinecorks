@@ -38,6 +38,8 @@ function counts(db: DB, me: number) {
       prices: n(db, 'SELECT COUNT(*) c FROM price_history'),
       lists: n(db, 'SELECT COUNT(*) c FROM lists'),
       photos: n(db, 'SELECT COUNT(*) c FROM photos'),
+      orders: n(db, 'SELECT COUNT(*) c FROM orders'),
+      storageDocs: n(db, 'SELECT COUNT(*) c FROM storage_docs'),
     },
     cellars: {
       cellars: n(db, 'SELECT COUNT(*) c FROM cellars'),
@@ -234,7 +236,12 @@ export function mountAdmin(api: Api) {
     db.transaction(() => {
       if (b.scope === 'inventory')
         // Numbers are not reset: labels already on bottles never clash with new ones.
-        db.exec(`DELETE FROM list_items; DELETE FROM lists; DELETE FROM stocktakes; DELETE FROM photos;
+        // Orders and 寄放 records point at bottles and wines, so they go too; customers, catalogs
+        // (now empty) and 寄放 plans stay.
+        db.exec(`DELETE FROM storage_requests; DELETE FROM storage_statements; DELETE FROM storage_stays;
+          DELETE FROM storage_docs; DELETE FROM payments; DELETE FROM order_bottles; DELETE FROM order_lines;
+          DELETE FROM orders; DELETE FROM catalog_wines; UPDATE catalogs SET list_id = NULL;
+          DELETE FROM list_items; DELETE FROM lists; DELETE FROM stocktakes; DELETE FROM photos;
           DELETE FROM price_history; DELETE FROM bottles; DELETE FROM lots; DELETE FROM cases; DELETE FROM wines;`);
       if (b.scope === 'cellars') db.exec('DELETE FROM racks; DELETE FROM lockers; DELETE FROM cellars;');
       if (b.scope === 'users') {

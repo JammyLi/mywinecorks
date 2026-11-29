@@ -83,6 +83,9 @@ describe('Owner-only data tools', () => {
       .send({ scope: 'inventory', phrase: '刪除庫存', password: 'wrong-password' })
       .expect(403);
     expect(n('bottles')).toBe(4);
+    // an order points at the wines, so clearing inventory has to take it too
+    const cust = (await owner.post('/api/customers').send({ name: 'Chen' }).expect(200)).body;
+    await owner.post('/api/orders').send({ customerId: cust.id, wineNos: ['W-000001'] }).expect(200);
     await owner
       .post('/api/admin/clear')
       .send({ scope: 'cellars', phrase: 'DELETE CELLARS', password: PW })
@@ -94,6 +97,9 @@ describe('Owner-only data tools', () => {
       .expect(200);
     expect(r.body.deleted.bottles).toBe(4);
     expect(n('bottles') + n('wines') + n('lots')).toBe(0);
+    expect(r.body.deleted.orders).toBe(1);
+    expect(n('orders') + n('order_lines')).toBe(0);
+    expect(n('customers')).toBe(1);
     expect(fs.existsSync(path.join(s.cfg.dataDir, 'tenants', 'demo', 'backups', r.body.backup))).toBe(true);
     // numbers continue: an old label never clashes with a new bottle
     const w = await owner.post('/api/wines').send({
