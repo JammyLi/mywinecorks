@@ -5,8 +5,16 @@ import path from 'node:path';
 import { Api, PUBLIC, perm } from '../http.ts';
 import { notFound } from '../errors.ts';
 import { lanAddresses } from '../services/tls.ts';
+import { gitBuild, type BuildInfo } from '@mwc/shared/build';
 
 export const VERSION = APP_VERSION;
+
+declare const __MWC_BUILD__: BuildInfo | undefined;
+/** The commit this server runs (stamped into package builds, read from git in a checkout). */
+export const BUILD: BuildInfo =
+  typeof __MWC_BUILD__ !== 'undefined' ? __MWC_BUILD__ : gitBuild(import.meta.dirname);
+/** When this server process started (ISO). */
+export const STARTED = new Date().toISOString();
 
 export function mountMeta(api: Api) {
   /** Phone setup page (self-hosted): office-network addresses and whether the local CA exists. */
@@ -34,7 +42,13 @@ export function mountMeta(api: Api) {
     res.send(fs.readFileSync(f));
   });
 
-  api.get('/health', PUBLIC, (req) => ({ ok: true, version: VERSION, mode: req.ctx.cfg.mode }));
+  api.get('/health', PUBLIC, (req) => ({
+    ok: true,
+    version: VERSION,
+    build: BUILD,
+    started: STARTED,
+    mode: req.ctx.cfg.mode,
+  }));
 
   /** Public info for the sign-in page (workspace field shown only in cloud mode). */
   api.get('/public/info', PUBLIC, (req) => {

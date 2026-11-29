@@ -21,6 +21,22 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
 
+/** The commit being packaged, shown in the app as the build (Settings › Version). */
+function gitBuildInfo() {
+  const git = (...a) => {
+    try {
+      return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+      return '';
+    }
+  };
+  return {
+    commit: git('rev-parse', '--short=7', 'HEAD') || null,
+    committedAt: git('log', '-1', '--format=%cI') || null,
+    dirty: git('status', '--porcelain', '--untracked-files=no') !== '',
+  };
+}
+
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const NODE_VERSION = '22.23.5'; // runtime shipped with the Windows installer (ABI 127)
 const NODE_ABI = 127;
@@ -95,6 +111,7 @@ const common = {
   banner: { js: banner },
   define: {
     __MWC_RELEASE__: 'true',
+    __MWC_BUILD__: JSON.stringify(gitBuildInfo()),
     __MWC_TRUSTED_KEYS__: JSON.stringify(trusted),
     // Customer-portal keys (package files for servers without internet); otherwise learnt at the first sync.
     ...(values['portal-keys'] ? { __MWC_PORTAL_KEYS__: fs.readFileSync(values['portal-keys'], 'utf8') } : {}),

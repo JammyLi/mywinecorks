@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { gitBuild } from '../../packages/shared/src/gitBuild.ts';
 
 /** Use the same server port as apps/server/.env (default 3500). */
 function serverPort(): number {
@@ -20,13 +21,17 @@ function serviceWorker(): Plugin {
     apply: 'build',
     generateBundle(_opts, bundle) {
       const pub = fs.readdirSync(path.resolve(import.meta.dirname, 'public')).map((f) => '/' + f);
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map')).map((f) => '/' + f);
+      const files = Object.keys(bundle)
+        .filter((f) => !f.endsWith('.map'))
+        .map((f) => '/' + f);
       const assets = ['/', ...new Set([...files.filter((f) => f !== '/index.html'), ...pub])];
       const tpl = fs.readFileSync(path.resolve(import.meta.dirname, 'pwa/sw-template.js'), 'utf8');
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
-        source: tpl.replace('__VERSION__', Date.now().toString(36)).replace('__ASSETS__', JSON.stringify(assets)),
+        source: tpl
+          .replace('__VERSION__', Date.now().toString(36))
+          .replace('__ASSETS__', JSON.stringify(assets)),
       });
     },
   };
@@ -34,6 +39,10 @@ function serviceWorker(): Plugin {
 
 export default defineConfig({
   plugins: [react(), serviceWorker()],
+  // Which build these screens are (Settings › Version), compared with the server's (ported from MyWines).
+  define: {
+    __MWC_BUILD__: JSON.stringify({ ...gitBuild(import.meta.dirname), builtAt: new Date().toISOString() }),
+  },
   server: {
     port: 5500,
     strictPort: true,

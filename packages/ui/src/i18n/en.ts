@@ -1904,6 +1904,21 @@ export const en = {
   'pw.sent': "Sent to the price helper",
   'pw.sentTab': "Switch back to the price helper to confirm. Keep this tab open: the next wine opens here.",
   'pw.backWs': "Back to the page you were on",
+  // version
+  'ver.title': "Version",
+  'ver.label': "Version",
+  'ver.running': "Running",
+  'ver.server': "Server",
+  'ver.screens': "Screens (this browser)",
+  'ver.version': "Version · build",
+  'ver.commitAt': "Build made",
+  'ver.started': "Server started",
+  'ver.built': "Screens built",
+  'ver.dirty': "The server folder has changes that are not committed (development).",
+  'ver.stale': "These screens are {c} but the server is {s}. Press Reload; if it stays, stop and run ./scripts/start.sh again.",
+  'ver.reload': "Reload",
+  'ver.same': "Screens and server are the same version.",
+  'ver.newer': "{v} is ready — reload",
 };
 
 export type Dict = typeof en;

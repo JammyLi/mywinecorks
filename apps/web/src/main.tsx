@@ -41,6 +41,7 @@ import { ListDetailPage, ListsPage } from './pages/Lists.tsx';
 import { LabelsPage, PrintLabelsPage } from './pages/Labels.tsx';
 import { StocktakeReportPage, StocktakesPage } from './pages/Stocktakes.tsx';
 import { Search } from './pages/Search.tsx';
+import { VersionPage } from './pages/Version.tsx';
 import { PriceHelperPage, PriceLookupSettings, PriceReturnPage } from './pages/PriceHelper.tsx';
 import { BottleDetailPage, CaseDetailPage, WineDetailPage, WineFormPage } from './pages/Wine.tsx';
 import {
@@ -156,6 +157,7 @@ function App() {
           <Route path="portal" element={<PortalSettings />} />
           <Route path="ai" element={<AiSettingsPage />} />
           <Route path="prices" element={<PriceLookupSettings />} />
+          <Route path="version" element={<VersionPage />} />
         </Route>
         <Route path="more" element={<More />} />
         <Route path="ask" element={<AskPage />} />

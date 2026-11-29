@@ -1,10 +1,18 @@
-import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BottleMark, Seg, useI18n } from '@mwc/ui';
 import type { AiSwitch, Module } from '@mwc/shared';
 import { useAi } from './pages/Ai.tsx';
 import { api } from './api.ts';
 import { forgetDevice, useSession, useTheme } from './session.tsx';
 import { Icon } from './icons.tsx';
+import {
+  CLIENT_BUILD,
+  CLIENT_VERSION,
+  hardReload,
+  isStale,
+  useServerVersion,
+  versionLabel,
+} from './version.ts';
 import { LicenseBanner, LockScreen } from './pages/License.tsx';
 
 /** Navigation mirrors MyWines; items appear only when the role can view them. */
@@ -103,6 +111,7 @@ export function Layout() {
         <div className="foot">
           {me.name || me.email}
           <div>{me.role.name}</div>
+          <VersionLine />
         </div>
       </nav>
       <div className="main">
@@ -222,6 +231,37 @@ export function More() {
           ]}
         />
       </div>
+    </div>
+  );
+}
+
+/** Sidebar: the running version, and a button when the server has a newer one (MyWines). */
+function VersionLine() {
+  const { t } = useI18n();
+  const sv = useServerVersion();
+  return (
+    <div className="small" style={{ marginTop: 6, opacity: 0.8 }}>
+      <Link to="/settings/version" style={{ color: 'inherit' }}>
+        {t('ver.label')} {versionLabel(CLIENT_VERSION, CLIENT_BUILD)}
+      </Link>
+      {isStale(sv) && (
+        <button
+          className="linkish"
+          onClick={hardReload}
+          style={{
+            display: 'block',
+            color: 'var(--gold, #d4a560)',
+            background: 'none',
+            border: 0,
+            padding: 0,
+            cursor: 'pointer',
+            font: 'inherit',
+            textDecoration: 'underline',
+          }}
+        >
+          {t('ver.newer', { v: versionLabel(sv!.version, sv!.build) })}
+        </button>
+      )}
     </div>
   );
 }

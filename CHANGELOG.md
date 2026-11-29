@@ -34,6 +34,10 @@
     with the address; the price is saved with source and address, and ±20% changes are asked again.
   - Random wait between wines and hourly/daily limits, enforced by the server; all in Settings ›
     Price lookup with the site, search address and "needs updating after" days. MyWines settings carry over.
+- **Version shown again** (from MyWines): the sidebar shows the version and build (git commit), e.g.
+  `v1.0.0-beta.2 · 73e09f2`; Settings › Version compares the screens with the server (commit, build
+  time, server start). When the server is newer, the sidebar offers "有新版，按此更新" (clears the
+  cached screens and reloads).
 - **Clear data › Inventory** now also removes orders and 寄放 records that point at the wines
   (it failed once an order existed). Customers and cellars stay.
 - **Manuals:**
