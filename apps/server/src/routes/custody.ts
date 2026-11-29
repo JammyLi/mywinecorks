@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import { ApiError, badRequest } from '../errors.ts';
 import { AUTH, Api, actor, perm } from '../http.ts';
+import { audit } from '../services/audit.ts';
 import {
   BASES,
   computeCharge,
@@ -79,7 +80,7 @@ export function mountCustody(api: Api) {
       docs: docsFor(db, c.id),
       requests: db
         .prepare(
-          `SELECT id, kind, items, address, wanted_date wantedDate, note, status, created_at createdAt FROM storage_requests
+          `SELECT id, kind, items, address, wanted_date wantedDate, note, status, reply, created_at createdAt FROM storage_requests
            WHERE customer_id = ? ORDER BY created_at DESC LIMIT 50`,
         )
         .all(c.id)
@@ -189,8 +190,16 @@ export function mountCustody(api: Api) {
       .get(Number(req.params.id)) as { id: number; customer_no: string; name: string } | undefined;
     if (!r) throw badRequest('requestNotOpen');
     db.prepare(
-      "UPDATE storage_requests SET status = 'declined', note = COALESCE(note || ' — ', '') || ?, handled_by = ?, handled_at = ? WHERE id = ?",
+      "UPDATE storage_requests SET status = 'declined', reply = ?, handled_by = ?, handled_at = ? WHERE id = ?",
     ).run(b.reason, req.ctx.user!.id, new Date().toISOString(), r.id);
+    audit(db, actor(req), {
+      category: 'storage',
+      action: 'custodyRequestDeclined',
+      objType: 'customer',
+      objId: r.customer_no,
+      objLabel: r.name,
+      changes: { request: r.id, reason: b.reason },
+    });
     return { ok: true };
   });
 

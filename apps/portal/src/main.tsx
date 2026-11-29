@@ -64,6 +64,8 @@ interface Me {
   ageMin: number;
   addresses: { id: number; label: string | null; address: string }[];
   canShip: boolean;
+  /** Customer storage 寄放: the shop keeps wine for this customer. */
+  storage?: boolean;
 }
 interface Item {
   ref: string;
@@ -468,6 +470,7 @@ function Shell() {
             {n > 0 && <span className="p-count">{n}</span>}
           </NavLink>
           <NavLink to={`${base}/requests`}>{t('p.myRequests')}</NavLink>
+          {me.storage && <NavLink to={`${base}/stored`}>{t('p.stored')}</NavLink>}
           <NavLink to={`${base}/profile`}>{t('p.profile')}</NavLink>
           <NavLink to={`${base}/help`}>{t('p.help')}</NavLink>
         </nav>
@@ -1096,6 +1099,239 @@ function MyRequests() {
   );
 }
 
+// ---------------------------------------------------------------- customer storage 寄放 (SPEC §24)
+
+interface Stored {
+  currency: string;
+  wines: {
+    w: string;
+    winery: string;
+    name: string;
+    vintage: string;
+    volumeMl: number;
+    qty: number;
+    since: string;
+    declaredValue: number | null;
+  }[];
+  statements: {
+    no: string;
+    periodStart: string;
+    periodEnd: string;
+    amount: number;
+    status: 'unpaid' | 'paid';
+  }[];
+  requests: {
+    ref: string;
+    kind: 'pickup' | 'delivery';
+    status: 'sent' | 'received' | 'done' | 'declined';
+    reply: string | null;
+    items: { w: string; qty: number }[];
+    createdAt: string;
+  }[];
+}
+
+function StoredPage() {
+  const { t, err } = usePT();
+  const { lang } = useI18n();
+  const { handle, me } = usePortal();
+  const [data, setData] = useState<Stored | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [want, setWant] = useState<Record<string, string>>({});
+  const [kind, setKind] = useState<'pickup' | 'delivery'>('pickup');
+  const [addrId, setAddrId] = useState<string>(me!.addresses[0] ? String(me!.addresses[0].id) : 'new');
+  const [addr, setAddr] = useState('');
+  const [date, setDate] = useState('');
+  const [note, setNote] = useState('');
+  const [msg, setMsg] = useState('');
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEnded(error);
+  const load = () => call<Stored>(`/p/${handle}/storage`).then(setData, setError);
+  useEffect(() => {
+    void load();
+  }, [handle]);
+  if (!data) return <div className="muted">…</div>;
+  const total = data.wines.reduce((n, w) => n + w.qty, 0);
+  const names = new Map(data.wines.map((w) => [w.w, `${w.winery} ${w.name} ${w.vintage}`]));
+  const items = Object.entries(want)
+    .map(([w, q]) => ({ w, qty: Number(q) }))
+    .filter((i) => i.qty > 0);
+  const date_ = (d: string) => new Date(d).toLocaleDateString(lang === 'en' ? 'en-US' : 'zh-TW');
+  const send = async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      await call(`/p/${handle}/storage/requests`, {
+        body: {
+          kind,
+          items,
+          wantedDate: date || undefined,
+          note: note || undefined,
+          addressId: kind === 'delivery' && addrId !== 'new' ? Number(addrId) : undefined,
+          address: kind === 'delivery' && addrId === 'new' ? addr : undefined,
+        },
+      });
+      setWant({});
+      setNote('');
+      setOk(true);
+      await load();
+    } catch (x) {
+      setMsg(err(x));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="stack" style={{ gap: 16, maxWidth: 820 }}>
+      <h1 style={{ margin: 0 }}>{t('p.stored')}</h1>
+      <p className="muted" style={{ margin: 0 }}>
+        {t('p.storedLead', { n: total })}
+      </p>
+      {ok && <div className="alert ok">{t('p.storedSent')}</div>}
+      <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+        <table className="t">
+          <thead>
+            <tr>
+              <th>{t('p.storedWine')}</th>
+              <th className="num">{t('p.storedQty')}</th>
+              <th>{t('p.storedSince')}</th>
+              <th className="num">{t('p.storedValue')}</th>
+              <th style={{ width: 110 }}>{t('p.storedTake')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.wines.map((w) => (
+              <tr key={w.w}>
+                <td>
+                  {w.winery} {w.name} {w.vintage}
+                  {w.volumeMl !== 750 ? <span className="muted small"> · {w.volumeMl} ml</span> : null}
+                </td>
+                <td className="num">{w.qty}</td>
+                <td>{w.since}</td>
+                <td className="num">
+                  {w.declaredValue != null ? fmtMoney(w.declaredValue, data.currency, lang) : '—'}
+                </td>
+                <td>
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    max={w.qty}
+                    value={want[w.w] ?? ''}
+                    aria-label={t('p.storedTake')}
+                    onChange={(e) => setWant({ ...want, [w.w]: e.target.value })}
+                  />
+                </td>
+              </tr>
+            ))}
+            {!data.wines.length && (
+              <tr>
+                <td colSpan={5} className="muted">
+                  {t('p.storedNone')}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {items.length > 0 && (
+        <div className="card stack">
+          <h2 style={{ margin: 0 }}>{t('p.storedRequest')}</h2>
+          <Field label={t('p.storedHow')}>
+            <select
+              className="input"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as 'pickup' | 'delivery')}
+            >
+              <option value="pickup">{t('p.storedPickup')}</option>
+              {me!.canShip && <option value="delivery">{t('p.storedDelivery')}</option>}
+            </select>
+          </Field>
+          {kind === 'delivery' && (
+            <>
+              <Field label={t('p.address')}>
+                <select className="input" value={addrId} onChange={(e) => setAddrId(e.target.value)}>
+                  {me!.addresses.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label ? `${a.label}: ` : ''}
+                      {a.address}
+                    </option>
+                  ))}
+                  <option value="new">{t('p.newAddress')}</option>
+                </select>
+              </Field>
+              {addrId === 'new' && (
+                <input
+                  className="input"
+                  value={addr}
+                  onChange={(e) => setAddr(e.target.value)}
+                  placeholder={t('p.address')}
+                  aria-label={t('p.address')}
+                />
+              )}
+            </>
+          )}
+          <Field label={t('p.storedDate')}>
+            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Field label={t('p.note')}>
+            <textarea className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <p className="small muted" style={{ margin: 0 }}>
+            {t('p.storedHint')}
+          </p>
+          {msg && <div className="alert err">{msg}</div>}
+          <div className="row">
+            <button
+              className="btn primary"
+              disabled={busy || (kind === 'delivery' && addrId === 'new' && !addr.trim())}
+              onClick={send}
+            >
+              {t('p.storedSend', { n: items.reduce((n, i) => n + i.qty, 0) })}
+            </button>
+          </div>
+        </div>
+      )}
+      {data.requests.length > 0 && (
+        <div className="card stack" style={{ gap: 8 }}>
+          <h2 style={{ margin: 0 }}>{t('p.storedRequests')}</h2>
+          {data.requests.map((r) => (
+            <div key={r.ref} className="row between small">
+              <span>
+                {date_(r.createdAt)} · {t(r.kind === 'pickup' ? 'p.storedPickup' : 'p.storedDelivery')} ·{' '}
+                {r.items.map((i) => `${i.qty} × ${names.get(i.w) ?? '…'}`).join('、')}
+                {r.reply ? <span className="muted"> — {r.reply}</span> : null}
+              </span>
+              <span className={r.status === 'declined' ? 'tag warn' : r.status === 'done' ? 'tag ok' : 'tag'}>
+                {t(`p.ks.${r.status}`)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {data.statements.length > 0 && (
+        <div className="card stack" style={{ gap: 8 }}>
+          <h2 style={{ margin: 0 }}>{t('p.storedStatements')}</h2>
+          {data.statements.map((s) => (
+            <div key={s.no} className="row between small">
+              <span>
+                {s.no} · {s.periodStart} – {s.periodEnd}
+              </span>
+              <span>
+                {fmtMoney(s.amount, data.currency, lang)}{' '}
+                <span className={s.status === 'paid' ? 'tag ok' : 'tag warn'}>{t(`p.stmt.${s.status}`)}</span>
+              </span>
+            </div>
+          ))}
+          <p className="small muted" style={{ margin: 0 }}>
+            {t('p.storedPay')}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Profile() {
   const { t, err } = usePT();
   const { setLang } = useI18n();
@@ -1318,6 +1554,7 @@ function Root() {
           <Route path="wine/:ref" element={<WinePage />} />
           <Route path="request" element={<RequestPage />} />
           <Route path="requests" element={<MyRequests />} />
+          <Route path="stored" element={<StoredPage />} />
           <Route path="profile" element={<Profile />} />
         </Route>
       </Route>

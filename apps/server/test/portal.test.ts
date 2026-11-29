@@ -68,7 +68,7 @@ beforeEach(async () => {
       client: 'Lee Cellar',
       kind: 'selfhost',
       plan: 'Merchant',
-      modules: ['inventory', 'portal', 'ai'],
+      modules: ['inventory', 'portal', 'ai', 'storage'],
       limits: { bottles: null, ordersPerMonth: null, users: null },
       issuedAt: new Date().toISOString(),
       expiresAt: new Date(Date.now() + 300 * 86400_000).toISOString(),
@@ -379,10 +379,15 @@ describe('customer portal (M7)', () => {
     for (let i = 0; i < 400; i++) {
       const id = Number(
         s.db
-          .prepare("INSERT INTO wines (wine_no, winery, name, vintage, type_code, suggested_price, match_key, search_key, created_at, tasting_notes) VALUES (?, 'Bulk', ?, '2010', 'R', 1000, ?, '', ?, ?)")
-          .run(`W-9${String(i).padStart(5, '0')}`, `Wine ${i}`, `bulk${i}`, now, 'Ripe, long, '.repeat(10)).lastInsertRowid,
+          .prepare(
+            "INSERT INTO wines (wine_no, winery, name, vintage, type_code, suggested_price, match_key, search_key, created_at, tasting_notes) VALUES (?, 'Bulk', ?, '2010', 'R', 1000, ?, '', ?, ?)",
+          )
+          .run(`W-9${String(i).padStart(5, '0')}`, `Wine ${i}`, `bulk${i}`, now, 'Ripe, long, '.repeat(10))
+          .lastInsertRowid,
       );
-      s.db.prepare("INSERT INTO bottles (bottle_no, wine_id, rack_id, created_at) VALUES (?, ?, ?, ?)").run(`B-9${String(i).padStart(6, '0')}`, id, rack, now);
+      s.db
+        .prepare('INSERT INTO bottles (bottle_no, wine_id, rack_id, created_at) VALUES (?, ?, ?, ?)')
+        .run(`B-9${String(i).padStart(6, '0')}`, id, rack, now);
       s.db.prepare('INSERT INTO catalog_wines (catalog_id, wine_id) VALUES (?, ?)').run(cat, id);
     }
     const sent: { gzip: boolean; unchanged: boolean }[] = [];
@@ -405,13 +410,88 @@ describe('customer portal (M7)', () => {
     expect(sent.at(-1)).toEqual({ gzip: false, unchanged: true });
     // The customer still has everything after the unchanged sync.
     const c = request.agent(portal.app);
-    await c.post(`/api/p/${H}/auth/accept`).send({ code: inv.code, password: 'Chen-portal-pw-1', age: true }).expect(200);
+    await c
+      .post(`/api/p/${H}/auth/accept`)
+      .send({ code: inv.code, password: 'Chen-portal-pw-1', age: true })
+      .expect(200);
     const cat2 = (await c.get(`/api/p/${H}/catalog`).expect(200)).body;
     expect(cat2.items.length).toBeGreaterThan(400);
     // A change → a full copy again.
     await owner.patch(`/api/customers/${cust.id}`).send({ discount: 20 }).expect(200);
     await s.portal.sync(t);
     expect(sent.at(-1)).toEqual({ gzip: true, unchanged: false });
+  });
+
+  it('customer storage 寄放: stored wines and statements reach the customer, pick-up requests come back (SPEC §24)', async () => {
+    const { cust, inv } = await setUp();
+    const rack = (await owner.get('/api/filters')).body.racks[0].id;
+    await owner.patch('/api/custody/plan').send({ basis: 'bottle', rate: 30 }).expect(200);
+    await owner
+      .post('/api/custody/intake')
+      .send({
+        customerNo: cust.customerNo,
+        date: '2026-10-01',
+        items: [{ wineNo: 'W-000002', qty: 3, dest: { mode: 'loose', rackId: rack }, declaredValue: 50000 }],
+      })
+      .expect(200);
+    await owner.post('/api/custody/statements').send({ start: '2026-10-01', end: '2026-10-31' }).expect(200);
+    const c = request.agent(portal.app);
+    await c
+      .post(`/api/p/${H}/auth/accept`)
+      .send({ code: inv.code, password: 'Chen-portal-pw-1', age: true })
+      .expect(200);
+    await owner.post('/api/portal/sync').send({}).expect(200);
+
+    expect((await c.get(`/api/p/${H}/me`)).body.storage).toBe(true);
+    const st = (await c.get(`/api/p/${H}/storage`).expect(200)).body;
+    expect(st.wines).toHaveLength(1);
+    expect(st.wines[0]).toMatchObject({
+      winery: 'Leroy',
+      qty: 3,
+      since: '2026-10-01',
+      declaredValue: 150000,
+    });
+    expect(st.statements[0]).toMatchObject({ amount: 93, status: 'unpaid' });
+    // §9.3 still holds: no locations or bottle numbers.
+    const all = JSON.stringify(st) + JSON.stringify(await portal.sql.q('SELECT storage FROM customers'));
+    for (const secret of ['Secret Cellar', 'LOCKER-Z9', 'RACK-Q7', 'B-000'])
+      expect(all).not.toContain(secret);
+
+    const w = st.wines[0].w;
+    expect(
+      (await c.post(`/api/p/${H}/storage/requests`).send({ kind: 'pickup', items: [{ w, qty: 4 }] })).body
+        .error,
+    ).toBe('storageChanged');
+    await c
+      .post(`/api/p/${H}/storage/requests`)
+      .send({ kind: 'pickup', items: [{ w, qty: 2 }], wantedDate: '2026-12-05', note: 'Saturday' })
+      .expect(200);
+    expect((await c.get(`/api/p/${H}/storage`)).body.requests[0]).toMatchObject({
+      status: 'sent',
+      kind: 'pickup',
+    });
+
+    await owner.post('/api/portal/sync').send({}).expect(200);
+    const reqs = (await owner.get('/api/custody').expect(200)).body.requests;
+    expect(reqs).toHaveLength(1);
+    expect(reqs[0]).toMatchObject({
+      kind: 'pickup',
+      wantedDate: '2026-12-05',
+      items: [{ wineNo: 'W-000002', qty: 2 }],
+    });
+    // Staff hand over the bottles for this request; the customer sees it done.
+    await owner
+      .post('/api/custody/release')
+      .send({ customerNo: cust.customerNo, kind: 'pickup', items: reqs[0].items, requestId: reqs[0].id })
+      .expect(200);
+    await owner.post('/api/portal/sync').send({}).expect(200);
+    const after = (await c.get(`/api/p/${H}/storage`)).body;
+    expect(after.wines[0].qty).toBe(1);
+    expect(after.requests).toHaveLength(1);
+    expect(after.requests[0]).toMatchObject({ status: 'done' });
+    // A second sync delivers nothing new.
+    await owner.post('/api/portal/sync').send({}).expect(200);
+    expect((await owner.get('/api/custody')).body.requests).toHaveLength(0);
   });
 
   it('access requests from strangers wait for staff', async () => {

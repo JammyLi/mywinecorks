@@ -1800,6 +1800,8 @@ export const en = {
   'err.badKind': 'Choose pick-up, delivery or buy-back.',
   'err.customerRequired': 'Choose a customer first.',
   'audit.act.custodySettingsChanged': 'Storage rules changed',
+  'audit.act.custodyRequestReceived': 'Storage request from the portal',
+  'audit.act.custodyRequestDeclined': 'Storage request declined',
 };
 
 export type Dict = typeof en;

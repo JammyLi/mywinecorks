@@ -38,6 +38,7 @@ export interface TenantRow {
     blockedStates?: string[];
     softHoldHours?: number;
     ai?: boolean;
+    storage?: boolean;
   };
   catalogs: { id: number; name: string; nameEn: string | null; intro: string | null }[];
   seq: string | number;
@@ -60,6 +61,8 @@ export interface CustomerRow {
     max: number | null;
     cats: number[];
   }[];
+  /** Customer storage 寄放 as last sent by the client server ({} when none). */
+  storage: Partial<import('@mwc/shared').PortalStorage>;
   pw_hash: string | null;
   accepted_at: Date | null;
   age_ok_at: Date | null;

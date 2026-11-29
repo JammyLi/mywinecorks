@@ -137,7 +137,7 @@ export async function applySnapshot(cfg: PortalConfig, sql: Sql, tenant: TenantR
       );
       if (old) {
         await t.q(
-          'UPDATE customers SET name = $2, email = $3, lang = $4, status = $5, state = $6, addresses = $7, entries = $8 WHERE id = $1',
+          'UPDATE customers SET name = $2, email = $3, lang = $4, status = $5, state = $6, addresses = $7, entries = $8, storage = $9 WHERE id = $1',
           [
             old.id,
             c.name,
@@ -147,13 +147,14 @@ export async function applySnapshot(cfg: PortalConfig, sql: Sql, tenant: TenantR
             c.state,
             JSON.stringify(c.addresses),
             JSON.stringify(entries),
+            JSON.stringify(c.storage ?? {}),
           ],
         );
         if (old.status !== c.status && !['invited', 'active'].includes(c.status))
           await t.q('DELETE FROM sessions WHERE customer_id = $1', [old.id]);
       } else
         await t.q(
-          'INSERT INTO customers (tenant_id, ref, name, email, lang, status, state, addresses, entries) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+          'INSERT INTO customers (tenant_id, ref, name, email, lang, status, state, addresses, entries, storage) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
           [
             tenant.id,
             c.ref,
@@ -164,12 +165,13 @@ export async function applySnapshot(cfg: PortalConfig, sql: Sql, tenant: TenantR
             c.state,
             JSON.stringify(c.addresses),
             JSON.stringify(entries),
+            JSON.stringify(c.storage ?? {}),
           ],
         );
     }
     // Not sent any more = no access any more.
     const gone = await t.q<{ id: number }>(
-      "UPDATE customers SET status = 'revoked', entries = '[]' WHERE tenant_id = $1 AND NOT (ref = ANY($2::text[])) AND status <> 'revoked' RETURNING id",
+      "UPDATE customers SET status = 'revoked', entries = '[]', storage = '{}' WHERE tenant_id = $1 AND NOT (ref = ANY($2::text[])) AND status <> 'revoked' RETURNING id",
       [tenant.id, seen],
     );
     for (const g of gone) await t.q('DELETE FROM sessions WHERE customer_id = $1', [g.id]);
@@ -268,7 +270,31 @@ export async function pending(
      WHERE c.tenant_id = $1 AND NOT p.delivered ORDER BY p.id LIMIT 200`,
     [tenant.id],
   );
+  const storage = await sql.q<{
+    ref: string;
+    customer_ref: string;
+    kind: 'pickup' | 'delivery';
+    items: { w: string; qty: number }[];
+    address: string | null;
+    wanted_date: string | null;
+    note: string | null;
+    created_at: Date;
+  }>(
+    `SELECT r.ref, c.ref customer_ref, r.kind, r.items, r.address, r.wanted_date, r.note, r.created_at FROM storage_requests r
+     JOIN customers c ON c.id = r.customer_id WHERE r.tenant_id = $1 AND NOT r.delivered ORDER BY r.id LIMIT 200`,
+    [tenant.id],
+  );
   return {
+    storageRequests: storage.map((r) => ({
+      ref: r.ref,
+      customerRef: r.customer_ref,
+      kind: r.kind,
+      items: r.items,
+      address: r.address,
+      wantedDate: r.wanted_date,
+      note: r.note,
+      createdAt: new Date(r.created_at).toISOString(),
+    })),
     requests: requests.map((r) => ({
       ref: r.ref,
       customerRef: r.customer_ref,
@@ -304,10 +330,10 @@ async function applyRequestsAndAcks(t: Sql, tenant: TenantRow, s: PortalSnapshot
       s.ack.requests,
     ]);
   if (s.ack.access.length)
-    await t.q(
-      'UPDATE access_requests SET delivered = true WHERE tenant_id = $1 AND ref = ANY($2::text[])',
-      [tenant.id, s.ack.access],
-    );
+    await t.q('UPDATE access_requests SET delivered = true WHERE tenant_id = $1 AND ref = ANY($2::text[])', [
+      tenant.id,
+      s.ack.access,
+    ]);
   if (s.ack.profile.length)
     await t.q(
       'UPDATE profile_updates SET delivered = true WHERE id = ANY($2::int[]) AND customer_id IN (SELECT id FROM customers WHERE tenant_id = $1)',
@@ -317,5 +343,10 @@ async function applyRequestsAndAcks(t: Sql, tenant: TenantRow, s: PortalSnapshot
     await t.q('UPDATE customers SET accepted_sent = true WHERE tenant_id = $1 AND ref = ANY($2::text[])', [
       tenant.id,
       s.ack.accepted,
+    ]);
+  if (s.ack.storage?.length)
+    await t.q('UPDATE storage_requests SET delivered = true WHERE tenant_id = $1 AND ref = ANY($2::text[])', [
+      tenant.id,
+      s.ack.storage,
     ]);
 }

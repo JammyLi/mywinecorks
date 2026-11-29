@@ -75,6 +75,10 @@ const meOf = (t: TenantRow, c: CustomerRow) => ({
   ageMin: t.info.ageMin ?? 18,
   addresses: c.addresses,
   canShip: !blocked(t, c),
+  // Show "My stored wines" when the shop offers storage and this customer has something there.
+  storage:
+    !!t.info.storage &&
+    !!(c.storage?.wines?.length || c.storage?.statements?.length || c.storage?.requests?.length),
 });
 
 export function mountCustomer(api: Api) {
@@ -92,6 +96,7 @@ export function mountCustomer(api: Api) {
       ageMin: i.ageMin ?? 18,
       currency: i.currency ?? 'TWD',
       ai: !!i.ai && !!req.p.cfg.aiServiceToken,
+      storage: !!i.storage,
     };
   });
 
@@ -306,6 +311,88 @@ export function mountCustomer(api: Api) {
         customer!.id,
         b.address,
       ]);
+    return { ref };
+  });
+
+  // ---------------- customer storage 寄放 (SPEC §24) ----------------
+  /** My stored wines, statements and pick-up requests (requests not yet received by the shop show as sent). */
+  api.get('/p/:handle/storage', 'customer', async (req) => {
+    const { sql, tenant, customer } = req.p;
+    if (!tenant!.info.storage) throw new PError(404, 'notFound');
+    const st = customer!.storage ?? {};
+    const known = new Set((st.requests ?? []).map((r) => r.ref));
+    const waiting = await sql.q<{
+      ref: string;
+      kind: 'pickup' | 'delivery';
+      items: { w: string; qty: number }[];
+      created_at: Date;
+    }>(
+      'SELECT ref, kind, items, created_at FROM storage_requests WHERE customer_id = $1 ORDER BY id DESC LIMIT 20',
+      [customer!.id],
+    );
+    const sent = waiting
+      .filter((r) => !known.has(r.ref))
+      .map((r) => ({
+        ref: r.ref,
+        kind: r.kind,
+        status: 'sent',
+        reply: null,
+        items: r.items,
+        createdAt: new Date(r.created_at).toISOString(),
+      }));
+    return {
+      currency: tenant!.info.currency ?? 'TWD',
+      wines: st.wines ?? [],
+      statements: st.statements ?? [],
+      requests: [...sent, ...(st.requests ?? [])],
+    };
+  });
+
+  api.post('/p/:handle/storage/requests', 'customer', async (req) => {
+    const b = z
+      .object({
+        kind: z.enum(['pickup', 'delivery']),
+        items: z
+          .array(z.object({ w: z.string().max(20), qty: z.number().int().min(1).max(999) }))
+          .min(1)
+          .max(100),
+        addressId: z.number().int().optional(),
+        address: z.string().trim().max(500).optional(),
+        wantedDate: z
+          .string()
+          .regex(/^\d{4}-\d\d-\d\d$/)
+          .optional(),
+        note: z.string().trim().max(1000).optional(),
+      })
+      .parse(req.body);
+    const { sql, tenant, customer } = req.p;
+    if (!tenant!.info.storage) throw new PError(404, 'notFound');
+    const stored = new Map((customer!.storage?.wines ?? []).map((w) => [w.w, w.qty]));
+    const problems = b.items.filter((i) => (stored.get(i.w) ?? 0) < i.qty).map((i) => i.w);
+    if (problems.length) throw bad('storageChanged', { wines: problems });
+    let address: string | null = null;
+    if (b.kind === 'delivery') {
+      if (blocked(tenant!, customer!)) throw bad('shipBlocked');
+      address =
+        b.addressId != null
+          ? (customer!.addresses.find((a) => a.id === b.addressId)?.address ?? null)
+          : (b.address ?? null);
+      if (!address) throw bad('addressRequired');
+    }
+    const ref = 'K-' + crypto.randomBytes(8).toString('hex');
+    await sql.q(
+      'INSERT INTO storage_requests (ref, tenant_id, customer_id, kind, items, address, wanted_date, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+      [
+        ref,
+        tenant!.id,
+        customer!.id,
+        b.kind,
+        JSON.stringify(b.items),
+        address,
+        b.wantedDate ?? null,
+        b.note ?? null,
+      ],
+    );
     return { ref };
   });
 

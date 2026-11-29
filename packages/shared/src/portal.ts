@@ -43,6 +43,47 @@ export interface PortalCustomer {
   state: string | null; // US state, for shipping restrictions
   addresses: { id: number; label: string | null; address: string }[];
   entries: PortalEntry[];
+  /** Customer storage 寄放 (SPEC §24): only when the client's plan has it. No locations or bottle numbers. */
+  storage?: PortalStorage;
+}
+
+export interface PortalStorage {
+  wines: {
+    w: string; // wine ref
+    winery: string;
+    name: string;
+    vintage: string;
+    volumeMl: number;
+    qty: number;
+    since: string; // YYYY-MM-DD
+    declaredValue: number | null; // minor units, all bottles
+  }[];
+  statements: {
+    no: string;
+    periodStart: string;
+    periodEnd: string;
+    amount: number;
+    status: 'unpaid' | 'paid';
+  }[];
+  requests: {
+    ref: string;
+    kind: 'pickup' | 'delivery';
+    status: 'received' | 'done' | 'declined';
+    reply: string | null;
+    items: { w: string; qty: number }[];
+    createdAt: string;
+  }[];
+}
+
+export interface PortalStorageRequest {
+  ref: string;
+  customerRef: string;
+  kind: 'pickup' | 'delivery';
+  items: { w: string; qty: number }[];
+  address: string | null;
+  wantedDate: string | null;
+  note: string | null;
+  createdAt: string;
 }
 
 export interface PortalRequestStatus {
@@ -74,12 +115,14 @@ export interface PortalSnapshot {
     softHoldHours: number;
     /** AI search and wine questions offered on the portal (license has AI and the switch is on). */
     ai?: boolean;
+    /** Customer storage 寄放 offered on the portal (license has the Storage module). */
+    storage?: boolean;
   };
   catalogs: { id: number; name: string; nameEn: string | null; intro: string | null }[];
   wines: PortalWine[];
   customers: PortalCustomer[];
   requests: PortalRequestStatus[];
-  ack: { requests: string[]; access: string[]; profile: number[]; accepted: string[] };
+  ack: { requests: string[]; access: string[]; profile: number[]; accepted: string[]; storage?: string[] };
 }
 
 export interface PortalInbound {
@@ -112,6 +155,8 @@ export interface PortalInbound {
     address: string | null;
     createdAt: string;
   }[];
+  /** Pick-up / delivery requests for wine in customer storage (SPEC §24). */
+  storageRequests?: PortalStorageRequest[];
 }
 
 /** Text signed with the client's key for every call to portal-service. */

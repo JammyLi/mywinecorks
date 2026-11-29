@@ -613,6 +613,7 @@ CREATE TABLE storage_requests (
   wanted_date TEXT,
   note TEXT,
   status TEXT NOT NULL DEFAULT 'new',     -- new / done / declined
+  reply TEXT,                             -- shown to the customer (e.g. why it was declined)
   doc_id INTEGER REFERENCES storage_docs(id),
   created_at TEXT NOT NULL,
   handled_by INTEGER REFERENCES users(id),

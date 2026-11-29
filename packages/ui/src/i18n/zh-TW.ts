@@ -1754,4 +1754,6 @@ export const zhTW: Dict = {
   'err.badKind': '請選擇自取、寄送或買回。',
   'err.customerRequired': '請先選擇客人。',
   'audit.act.custodySettingsChanged': '寄放規則變更',
+  'audit.act.custodyRequestReceived': '客戶入口寄放申請',
+  'audit.act.custodyRequestDeclined': '婉拒寄放申請',
 };

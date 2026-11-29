@@ -114,4 +114,26 @@ CREATE TABLE emails (
 )
 `,
   },
+  {
+    id: 2,
+    name: 'customer_storage',
+    sql: `
+-- Customer storage 寄放 (SPEC §24): what the client keeps for each customer, as sent by the client server
+-- (wines, statements, request statuses; never locations or bottle numbers), and pick-up/delivery requests.
+ALTER TABLE customers ADD COLUMN storage JSONB NOT NULL DEFAULT '{}';
+CREATE TABLE storage_requests (
+  id SERIAL PRIMARY KEY,
+  ref TEXT NOT NULL UNIQUE,
+  tenant_id INT NOT NULL REFERENCES tenants(id),
+  customer_id INT NOT NULL REFERENCES customers(id),
+  kind TEXT NOT NULL,                     -- pickup / delivery
+  items JSONB NOT NULL,                   -- [{w, qty}]
+  address TEXT,
+  wanted_date TEXT,
+  note TEXT,
+  delivered BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)
+`,
+  },
 ];

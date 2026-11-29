@@ -12,6 +12,7 @@ import {
   PORTAL_PROTOCOL,
   portalSigningText,
   type PortalCustomer,
+  type PortalStorage,
   type PortalInbound,
   type PortalRequestStatus,
   type PortalSnapshot,
@@ -21,7 +22,15 @@ import type { DB, Registry, TenantRow } from '../db/registry.ts';
 import { nowIso } from '../db/registry.ts';
 import { ApiError, badRequest } from '../errors.ts';
 import { audit, type Actor } from './audit.ts';
-import { availableByWine, customerEntries, newCatalogCache, fileHash, photoFiles, publicWine, wineRef } from './catalogs.ts';
+import {
+  availableByWine,
+  customerEntries,
+  newCatalogCache,
+  fileHash,
+  photoFiles,
+  publicWine,
+  wineRef,
+} from './catalogs.ts';
 import { settings } from './inventory.ts';
 import { aiSettings } from './ai.ts';
 import type { LicenseView } from './licensing.ts';
@@ -50,7 +59,7 @@ export interface SyncState {
   /** When the last full copy was sent (unchanged copies in between only carry requests and acks). */
   lastFullAt?: string | null;
   lastSeq?: number;
-  ack: { requests: string[]; access: string[]; profile: number[]; accepted: string[] };
+  ack: { requests: string[]; access: string[]; profile: number[]; accepted: string[]; storage?: string[] };
   portalKeys: { encryption: string; signing: string } | null;
 }
 
@@ -171,6 +180,7 @@ export function buildSnapshot(
   db: DB,
   tenant: TenantRow,
   aiPortal = false,
+  storage = false,
 ): { snapshot: PortalSnapshot; photos: Map<string, string> } {
   const ps = portalSettings(db, tenant.slug);
   const co = company(db);
@@ -218,6 +228,9 @@ export function buildSnapshot(
         max: e.max,
         cats: e.catalogs,
       })),
+      ...(storage && (c.portal_status === 'active' || c.portal_status === 'invited')
+        ? { storage: portalStorage(db, c.id) }
+        : {}),
     };
   });
   const photos = new Map<string, string>();
@@ -247,6 +260,7 @@ export function buildSnapshot(
         blockedStates: ps.blockedStates,
         softHoldHours: ps.softHoldHours,
         ai: aiPortal,
+        storage,
       },
       catalogs: [...cats.values()],
       wines: pw,
@@ -255,6 +269,73 @@ export function buildSnapshot(
       ack: st.ack,
     },
     photos,
+  };
+}
+
+/** A customer's storage for the portal: wines (no locations or bottle numbers), statements, requests. */
+function portalStorage(db: DB, customerId: number): PortalStorage {
+  const wines = db
+    .prepare(
+      `SELECT b.wine_id id, w.winery, w.name, w.vintage, w.volume_ml volumeMl, COUNT(*) qty, MIN(s.in_at) since,
+              SUM(s.declared_value) declaredValue
+       FROM bottles b JOIN wines w ON w.id = b.wine_id LEFT JOIN storage_stays s ON s.bottle_id = b.id AND s.out_at IS NULL
+       WHERE b.owner_customer_id = ? AND b.status = 'stored' GROUP BY b.wine_id ORDER BY w.winery, w.name, w.vintage`,
+    )
+    .all(customerId) as {
+    id: number;
+    winery: string;
+    name: string;
+    vintage: string;
+    volumeMl: number;
+    qty: number;
+    since: string;
+    declaredValue: number | null;
+  }[];
+  const statements = db
+    .prepare(
+      `SELECT statement_no no, period_start periodStart, period_end periodEnd, amount, status FROM storage_statements
+       WHERE customer_id = ? AND status <> 'void' ORDER BY period_end DESC LIMIT 24`,
+    )
+    .all(customerId) as PortalStorage['statements'];
+  const requests = (
+    db
+      .prepare(
+        `SELECT portal_id ref, kind, status, reply, items, created_at createdAt FROM storage_requests
+         WHERE customer_id = ? AND portal_id IS NOT NULL ORDER BY id DESC LIMIT 20`,
+      )
+      .all(customerId) as {
+      ref: string;
+      kind: 'pickup' | 'delivery';
+      status: string;
+      reply: string | null;
+      items: string;
+      createdAt: string;
+    }[]
+  ).map((r) => ({
+    ref: r.ref,
+    kind: r.kind,
+    status: (r.status === 'new' ? 'received' : r.status) as PortalStorage['requests'][number]['status'],
+    reply: r.reply,
+    items: (JSON.parse(r.items) as { wineNo: string; qty: number }[]).flatMap((i) => {
+      const w = db.prepare('SELECT id FROM wines WHERE wine_no = ?').get(i.wineNo) as
+        { id: number } | undefined;
+      return w ? [{ w: wineRef(w.id), qty: i.qty }] : [];
+    }),
+    createdAt: r.createdAt,
+  }));
+  return {
+    wines: wines.map((w) => ({
+      w: wineRef(w.id),
+      winery: w.winery,
+      name: w.name,
+      vintage: w.vintage,
+      volumeMl: w.volumeMl,
+      qty: w.qty,
+      since: w.since,
+      declaredValue: w.declaredValue,
+    })),
+    statements,
+    requests,
   };
 }
 
@@ -268,6 +349,7 @@ export function applyInbound(db: DB, inb: PortalInbound) {
     access: [] as string[],
     profile: [] as number[],
     accepted: [] as string[],
+    storage: [] as string[],
   };
   const made: string[] = [];
   db.transaction(() => {
@@ -386,6 +468,46 @@ export function applyInbound(db: DB, inb: PortalInbound) {
           changes,
         });
     }
+    // Customer storage 寄放: pick-up / delivery requests wait for staff (SPEC §24).
+    for (const r of inb.storageRequests ?? []) {
+      ack.storage.push(r.ref);
+      if (db.prepare('SELECT 1 FROM storage_requests WHERE portal_id = ?').get(r.ref)) continue;
+      const cust = db.prepare('SELECT id, name FROM customers WHERE customer_no = ?').get(r.customerRef) as
+        { id: number; name: string } | undefined;
+      if (!cust) continue;
+      const items = r.items
+        .map((i) => {
+          const w = db
+            .prepare('SELECT wine_no, name, vintage FROM wines WHERE id = ?')
+            .get(parseInt(i.w.slice(1), 36)) as
+            { wine_no: string; name: string; vintage: string } | undefined;
+          return w
+            ? { wineNo: w.wine_no, name: w.name, vintage: w.vintage, qty: Math.max(1, Math.min(999, i.qty)) }
+            : null;
+        })
+        .filter(Boolean);
+      if (!items.length) continue;
+      db.prepare(
+        'INSERT INTO storage_requests (portal_id, customer_id, kind, items, address, wanted_date, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      ).run(
+        r.ref,
+        cust.id,
+        r.kind === 'delivery' ? 'delivery' : 'pickup',
+        JSON.stringify(items),
+        r.address,
+        r.wantedDate,
+        r.note,
+        r.createdAt,
+      );
+      audit(db, SYS, {
+        category: 'storage',
+        action: 'custodyRequestReceived',
+        objType: 'customer',
+        objId: r.customerRef,
+        objLabel: cust.name,
+        changes: { request: r.ref, kind: r.kind, bottles: items.reduce((n, i) => n + i!.qty, 0) },
+      });
+    }
     saveSync(db, { ...st, ack });
   })();
   return { orders: made, ack };
@@ -486,7 +608,9 @@ export class PortalClient {
   private chains = new Map<string, Promise<unknown>>();
   /** One sync at a time per workspace (timer, "Sync now" and access changes can overlap). */
   sync(t: TenantRow): ReturnType<PortalClient['syncNow']> {
-    const next = (this.chains.get(t.slug) ?? Promise.resolve()).catch(() => undefined).then(() => this.syncNow(t));
+    const next = (this.chains.get(t.slug) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => this.syncNow(t));
     this.chains.set(t.slug, next);
     return next;
   }
@@ -507,6 +631,7 @@ export class PortalClient {
         db,
         t,
         this.license(t.slug).hasModule('ai') && aiSettings(db).portal,
+        this.license(t.slug).hasModule('storage'),
       );
       snapshot.licenseKey = this.licenseKey(t.slug) ?? undefined;
       // Always newer than the last one sent, even within the same millisecond.
