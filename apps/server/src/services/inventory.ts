@@ -154,6 +154,8 @@ const COST_KEYS = new Set([
   'fxRate',
   'invoice_no',
   'invoiceNo',
+  'po_no',
+  'poNo',
   'gain',
 ]);
 const MERCHANT_KEYS = new Set(['merchant', 'merchant_id', 'merchantId', 'merchants']);

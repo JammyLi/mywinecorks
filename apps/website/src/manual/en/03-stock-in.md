@@ -13,7 +13,8 @@ With AI switched on, **Fill in from label photo** reads the front and back label
 On a wine's page choose **Stock in**:
 
 - **How many** bottles, and **where**: loose on a rack, or in a new case (choose its size), or into an existing case.
-- **Cost** per bottle (roles that see cost), the **currency** and exchange rate, **extra costs** (shipping, duty), the **merchant**, purchase date and invoice number.
+- **Cost** per bottle (roles that see cost), the **currency** and exchange rate, **extra costs** (shipping, duty), the **merchant**, purchase date, your **PO number** (your purchase order with the supplier) and the **supplier's invoice number**.
+- **Rating** (e.g. RP 96, WS 95 or A): recorded on every bottle of this stock-in; change it per bottle on the bottle's page. When you sell, it shows on the order and the customer copy.
 
 Each stock-in creates bottle numbers; print their labels straight away from the confirmation.
 

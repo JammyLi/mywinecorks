@@ -74,6 +74,8 @@ const StockSchema = z.object({
   fxRate: z.number().positive().nullable().optional(),
   date: z.string().nullable().optional(),
   invoiceNo: z.string().max(80).nullable().optional(),
+  poNo: z.string().max(80).nullable().optional(),
+  rating: z.string().max(60).nullable().optional(),
   note: z.string().max(500).nullable().optional(),
 });
 
@@ -492,7 +494,8 @@ export function mountInventory(api: Api) {
     const locations = db
       .prepare(
         `SELECT ce.name cellar, l.id lockerId, l.code locker, k.id rackId, k.code rack, k.is_default rackDefault, c.case_no caseNo, c.location_uncertain uncertain,
-          COUNT(*) qty, SUM(b.status = 'reserved') reserved, m.name merchant, lot.base_unit_cost cost, lot.purchase_date purchaseDate
+          COUNT(*) qty, SUM(b.status = 'reserved') reserved, m.name merchant, lot.base_unit_cost cost, lot.purchase_date purchaseDate,
+          lot.po_no poNo, GROUP_CONCAT(DISTINCT b.rating) ratings
          FROM bottles b JOIN racks k ON k.id = b.rack_id JOIN lockers l ON l.id = k.locker_id JOIN cellars ce ON ce.id = l.cellar_id
          LEFT JOIN cases c ON c.id = b.case_id LEFT JOIN lots lot ON lot.id = b.lot_id LEFT JOIN merchants m ON m.id = lot.merchant_id
          WHERE b.wine_id = ? AND b.status IN ('in_stock','reserved') AND ${sc} GROUP BY COALESCE(c.id, 'r' || k.id), lot.id ORDER BY ce.name, l.code, c.case_no`,
@@ -500,7 +503,7 @@ export function mountInventory(api: Api) {
       .all(w.id) as { qty: number; reserved: number; cost: number | null }[];
     const bottles = db
       .prepare(
-        `SELECT b.bottle_no bottleNo, b.status, b.out_reason outReason, b.out_note outNote, b.out_at outAt, b.label_printed_at labelPrintedAt,
+        `SELECT b.bottle_no bottleNo, b.status, b.rating, b.out_reason outReason, b.out_note outNote, b.out_at outAt, b.label_printed_at labelPrintedAt,
           ce.name cellar, l.code locker, k.code rack, k.is_default rackDefault, c.case_no caseNo
          FROM bottles b JOIN racks k ON k.id = b.rack_id JOIN lockers l ON l.id = k.locker_id JOIN cellars ce ON ce.id = l.cellar_id
          LEFT JOIN cases c ON c.id = b.case_id WHERE b.wine_id = ? AND ${sc} ORDER BY b.bottle_no`,
@@ -722,10 +725,10 @@ export function mountInventory(api: Api) {
     const p = perms(req);
     const b = db
       .prepare(
-        `SELECT b.bottle_no bottleNo, b.status, b.condition, b.provenance, b.note, b.out_reason outReason, b.out_note outNote, b.out_at outAt, b.label_printed_at labelPrintedAt,
+        `SELECT b.bottle_no bottleNo, b.status, b.rating, b.condition, b.provenance, b.note, b.out_reason outReason, b.out_note outNote, b.out_at outAt, b.label_printed_at labelPrintedAt,
           b.created_at createdAt, w.wine_no wineNo, w.winery, w.name, w.vintage, w.volume_ml volumeMl, w.type_code typeCode,
           ce.id cellarId, ce.name cellar, l.code locker, k.code rack, k.is_default rackDefault, c.case_no caseNo,
-          m.name merchant, lot.base_unit_cost cost, lot.purchase_date purchaseDate, ${latestPrice} price, ${latestDate} priceDate
+          m.name merchant, lot.base_unit_cost cost, lot.purchase_date purchaseDate, lot.po_no poNo, lot.invoice_no invoiceNo, ${latestPrice} price, ${latestDate} priceDate
          FROM bottles b JOIN wines w ON w.id = b.wine_id JOIN racks k ON k.id = b.rack_id JOIN lockers l ON l.id = k.locker_id JOIN cellars ce ON ce.id = l.cellar_id
          LEFT JOIN cases c ON c.id = b.case_id LEFT JOIN lots lot ON lot.id = b.lot_id LEFT JOIN merchants m ON m.id = lot.merchant_id WHERE b.bottle_no = ?`,
       )
@@ -737,6 +740,7 @@ export function mountInventory(api: Api) {
   api.patch('/bottles/:no', perm('inventory', 'edit'), (req) => {
     const body = z
       .object({
+        rating: z.string().max(60).nullable().optional(),
         condition: z.string().max(500).nullable().optional(),
         provenance: z.string().max(1000).nullable().optional(),
         note: z.string().max(500).nullable().optional(),
@@ -750,6 +754,7 @@ export function mountInventory(api: Api) {
       .get(String(req.params.no).toUpperCase()) as Record<string, unknown> | undefined;
     if (!b || !inScope(perms(req), cellarOfRack(db, Number(b.rack_id))!)) throw notFound();
     const next = {
+      rating: 'rating' in body ? clean(body.rating) || null : b.rating,
       condition: 'condition' in body ? clean(body.condition) || null : b.condition,
       provenance: 'provenance' in body ? clean(body.provenance) || null : b.provenance,
       note: 'note' in body ? clean(body.note) || null : b.note,
@@ -759,7 +764,7 @@ export function mountInventory(api: Api) {
       if ((b[k] ?? null) !== next[k]) changes[k] = [b[k] ?? null, next[k]];
     if (!Object.keys(changes).length) return { changed: 0 };
     db.prepare(
-      'UPDATE bottles SET condition=@condition, provenance=@provenance, note=@note WHERE id=@id',
+      'UPDATE bottles SET rating=@rating, condition=@condition, provenance=@provenance, note=@note WHERE id=@id',
     ).run({ ...next, id: b.id });
     audit(db, actor(req), {
       category: 'inventory',

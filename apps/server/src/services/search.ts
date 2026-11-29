@@ -33,7 +33,11 @@ export function buildSearch(db: DB, p: Permissions, q: SearchQuery) {
   if (q.q && String(q.q).trim()) {
     args.q = '%' + norm(q.q) + '%';
     args.raw = '%' + String(q.q).trim() + '%';
-    where.push('(w.search_key LIKE @q OR c.case_no LIKE @raw OR b.bottle_no LIKE @raw OR l.code LIKE @raw)');
+    // 採購單號 is purchase information: searchable only by roles that may see cost.
+    const po = sees(p, 'seeCost') ? ' OR lot.po_no LIKE @raw' : '';
+    where.push(
+      `(w.search_key LIKE @q OR c.case_no LIKE @raw OR b.bottle_no LIKE @raw OR l.code LIKE @raw OR b.rating LIKE @raw${po})`,
+    );
   }
   if (q.type) {
     const t = list(q.type);

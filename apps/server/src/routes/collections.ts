@@ -137,12 +137,14 @@ const EXPORT_COLS: Record<string, [string, string]> = {
   location: ['位置', 'Location'],
   cases: ['箱號', 'Cases'],
   drinkWindow: ['適飲期', 'Drinking window'],
-  scores: ['評分', 'Scores'],
+  scores: ['專家評分', 'Critic scores'],
+  ratings: ['評分', 'Rating'],
+  poNos: ['採購單號', 'PO no.'],
   cost: ['平均採購價格', 'Avg. purchase price'],
   totalCost: ['採購總額', 'Total purchase cost'],
   merchants: ['酒商', 'Merchants'],
 };
-const COST_COLS = new Set(['cost', 'totalCost']);
+const COST_COLS = new Set(['cost', 'totalCost', 'poNos']);
 const MONEY_COLS = new Set(['price', 'value', 'suggestedPrice', 'cost', 'totalCost']);
 
 function exportRows(db: DB, p: Permissions, ids: number[]) {
@@ -152,7 +154,8 @@ function exportRows(db: DB, p: Permissions, ids: number[]) {
   );
   const stock = db.prepare(
     `SELECT COUNT(*) qty, GROUP_CONCAT(DISTINCT ce.name || ' › ' || l.code) location, GROUP_CONCAT(DISTINCT c.case_no) cases,
-      GROUP_CONCAT(DISTINCT m.name) merchants, AVG(lot.base_unit_cost) cost, SUM(lot.base_unit_cost) totalCost
+      GROUP_CONCAT(DISTINCT m.name) merchants, AVG(lot.base_unit_cost) cost, SUM(lot.base_unit_cost) totalCost,
+      GROUP_CONCAT(DISTINCT b.rating) ratings, GROUP_CONCAT(DISTINCT lot.po_no) poNos
      FROM bottles b JOIN racks k ON k.id = b.rack_id JOIN lockers l ON l.id = k.locker_id JOIN cellars ce ON ce.id = l.cellar_id
      LEFT JOIN cases c ON c.id = b.case_id LEFT JOIN lots lot ON lot.id = b.lot_id LEFT JOIN merchants m ON m.id = lot.merchant_id
      WHERE b.wine_id = ? AND b.status = 'in_stock' AND ${sc}`,
@@ -757,6 +760,8 @@ export function mountCollections(api: Api) {
         case 'location':
         case 'cases':
         case 'merchants':
+        case 'ratings':
+        case 'poNos':
           return st[c] ? String(st[c]).split(',').join(', ') : '';
         default:
           return (w[c] as string | number | null) ?? '';

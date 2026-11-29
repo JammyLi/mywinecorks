@@ -193,12 +193,13 @@ export function orderDetail(db: DB, p: Permissions, o: OrderRow) {
     const held = (
       db
         .prepare(
-          `SELECT b.bottle_no, ob.state, c.case_no, b.rack_id FROM order_bottles ob JOIN bottles b ON b.id = ob.bottle_id
+          `SELECT b.bottle_no, b.rating, ob.state, c.case_no, b.rack_id FROM order_bottles ob JOIN bottles b ON b.id = ob.bottle_id
            LEFT JOIN cases c ON c.id = b.case_id WHERE ob.line_id = ? ORDER BY c.case_no, b.bottle_no`,
         )
-        .all(l.id) as { bottle_no: string; state: string; case_no: string | null; rack_id: number }[]
+        .all(l.id) as { bottle_no: string; rating: string | null; state: string; case_no: string | null; rack_id: number }[]
     ).map((b) => ({
       bottleNo: b.bottle_no,
+      rating: b.rating,
       state: b.state,
       caseNo: b.case_no,
       location: locationLabel(db, b.rack_id),

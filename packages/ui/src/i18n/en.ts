@@ -1802,6 +1802,11 @@ export const en = {
   'audit.act.custodySettingsChanged': 'Storage rules changed',
   'audit.act.custodyRequestReceived': 'Storage request from the portal',
   'audit.act.custodyRequestDeclined': 'Storage request declined',
+  'f.rating': 'Rating',
+  'f.ratingHint': 'For every bottle of this stock-in, e.g. RP 96, WS 95 or A',
+  'f.poNo': 'PO no.',
+  'f.supplierInvoiceNo': "Supplier's invoice no.",
+  'doc.rating': 'Rating',
 };
 
 export type Dict = typeof en;

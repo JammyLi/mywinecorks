@@ -187,6 +187,24 @@ const INVENTORY: Col[] = [
     example: ['', '', ''],
   },
   {
+    key: 'poNo',
+    zh: '採購單號',
+    en: 'PO no.',
+    aliases: ['採購單', 'PO', 'PO#', 'PO no', 'purchase order'],
+    zhHelp: '向酒商採購的採購單號',
+    enHelp: 'Your purchase-order number with the supplier',
+    example: ['PO-2025-018', 'PO-2025-018', ''],
+  },
+  {
+    key: 'rating',
+    zh: '評分',
+    en: 'Rating',
+    aliases: ['分數', 'score', 'rating'],
+    zhHelp: '每瓶的評分，例如 RP 96、WS 95 或 A',
+    enHelp: 'Rating for each bottle, e.g. RP 96, WS 95 or A',
+    example: ['RP 96', 'WS 95', ''],
+  },
+  {
     key: 'purchaseDate',
     zh: '採購日期',
     en: 'Purchase date',
@@ -1113,7 +1131,7 @@ function inventoryPlan(ctx: Ctx, rows: Row[], merges: Merges, create: boolean): 
       const lotId = Number(
         db
           .prepare(
-            'INSERT INTO lots (wine_id, merchant_id, unit_cost, currency, fx_rate, base_unit_cost, purchase_date, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO lots (wine_id, merchant_id, unit_cost, currency, fx_rate, base_unit_cost, purchase_date, po_no, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           )
           .run(
             wineId,
@@ -1123,17 +1141,26 @@ function inventoryPlan(ctx: Ctx, rows: Row[], merges: Merges, create: boolean): 
             cur === base ? null : fx,
             baseUnit,
             purchaseDate ?? null,
+            canCost
+              ? String(r.poNo ?? '')
+                  .trim()
+                  .slice(0, 80) || null
+              : null,
             caseNo ? null : r.note || null,
             nowIso(),
           ).lastInsertRowid,
       );
       const ins = db.prepare(
-        'INSERT INTO bottles (bottle_no, wine_id, lot_id, case_id, rack_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO bottles (bottle_no, wine_id, lot_id, case_id, rack_id, rating, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       );
+      const rating =
+        String(r.rating ?? '')
+          .trim()
+          .slice(0, 60) || null;
       const nos: string[] = [];
       for (let i = 0; i < qtyN; i++) {
         const no = nextBottleNo(db);
-        ins.run(no, wineId, lotId, caseId, rId, nowIso());
+        ins.run(no, wineId, lotId, caseId, rId, rating, nowIso());
         nos.push(no);
       }
       results.bottles += qtyN;

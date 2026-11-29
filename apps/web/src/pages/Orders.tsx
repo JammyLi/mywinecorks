@@ -19,7 +19,13 @@ export interface OrderLine {
   qty: number;
   note: string | null;
   available: number;
-  held: { bottleNo: string; state: string; caseNo: string | null; location: string }[];
+  held: {
+    bottleNo: string;
+    rating?: string | null;
+    state: string;
+    caseNo: string | null;
+    location: string;
+  }[];
   locations: { caseNo: string | null; location: string; n: number }[];
   unitPrice?: number | null;
   discount?: number;
@@ -646,6 +652,12 @@ export function OrderPage() {
                       <div className="muted small">
                         {x.winery} · {x.vintage} · {x.volumeMl} ml
                       </div>
+                      {x.held.some((b) => b.rating) && (
+                        <div className="muted small">
+                          {t('f.rating')}:{' '}
+                          {[...new Set(x.held.map((b) => b.rating).filter(Boolean))].join(' · ')}
+                        </div>
+                      )}
                       {prices && (
                         <div className="muted small">
                           {x.lastPrice

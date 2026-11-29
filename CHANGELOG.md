@@ -14,6 +14,11 @@
   - **Customer portal:** "My stored wines", statements, and pick-up/delivery requests that staff
     fulfil or decline. Customers never see locations or bottle numbers.
   - New permissions: View, Manage, Charges and statements. New license module in HQ.
+- **評分 Rating per bottle:** entered at stock-in or import for every bottle of that purchase, editable
+  bottle by bottle. Shown on the wine and bottle pages, with the bottles of an order and on the customer
+  copy, searchable, and exported. Critic scores per wine are now labelled 專家評分.
+- **採購單號 PO no.** on each purchase, beside the supplier's invoice number. Shown on the wine and bottle
+  pages, searchable and exported, only for roles that may see cost. Import column: 採購單號 / PO.
 - **Manuals:**
   - HQ staff manual (HQ › Manual).
   - Customer guide in the portal (Help).

@@ -629,4 +629,15 @@ UPDATE roles SET permissions = json_set(permissions, '$.functions.storage', json
   WHERE is_owner = 0 AND template IN ('picker', 'viewer');
 `,
   },
+  {
+    id: 11,
+    name: 'bottle_rating_and_po',
+    sql: `
+-- 評分: a rating recorded for each bottle when it is bought, shown when it is sold (e.g. "RP 96", "A").
+ALTER TABLE bottles ADD COLUMN rating TEXT;
+-- 採購單號: the client's purchase-order number with its supplier (the invoice number is the supplier's).
+ALTER TABLE lots ADD COLUMN po_no TEXT;
+CREATE INDEX lots_po ON lots(po_no);
+`,
+  },
 ];

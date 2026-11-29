@@ -1166,7 +1166,7 @@ export const zhTW: Dict = {
   'f.drinkWindow': '適飲期',
   'f.drink_from': '適飲開始',
   'f.drink_to': '適飲結束',
-  'f.scores': '評分',
+  'f.scores': '專家評分',
   'f.suggestedPrice': '建議售價',
   'f.suggested_price': '建議售價',
   'f.wsUrl': '查價網址',
@@ -1756,4 +1756,9 @@ export const zhTW: Dict = {
   'audit.act.custodySettingsChanged': '寄放規則變更',
   'audit.act.custodyRequestReceived': '客戶入口寄放申請',
   'audit.act.custodyRequestDeclined': '婉拒寄放申請',
+  'f.rating': '評分',
+  'f.ratingHint': '這次入庫的每一瓶，例如 RP 96、WS 95 或 A',
+  'f.poNo': '採購單號',
+  'f.supplierInvoiceNo': '賣方發票號碼',
+  'doc.rating': '評分',
 };

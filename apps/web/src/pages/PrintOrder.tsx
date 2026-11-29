@@ -115,6 +115,13 @@ export function PrintOrderPage() {
                     <div className="sub">
                       {l.winery} · {l.volumeMl} ml
                     </div>
+                    {/* 評分 of the bottles in this order (SPEC §24 era: per-bottle rating). */}
+                    {[...new Set(l.held.map((b) => b.rating).filter(Boolean))].length > 0 && (
+                      <div className="sub">
+                        {t('doc.rating')}:{' '}
+                        {[...new Set(l.held.map((b) => b.rating).filter(Boolean))].join(' · ')}
+                      </div>
+                    )}
                   </td>
                   <td>{l.vintage}</td>
                   <td className="r">{l.qty}</td>

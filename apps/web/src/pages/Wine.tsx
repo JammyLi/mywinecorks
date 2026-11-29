@@ -45,10 +45,13 @@ interface WineDetail {
     merchant?: string;
     cost?: number | null;
     purchaseDate: string | null;
+    poNo?: string | null;
+    ratings: string | null;
   }[];
   bottles: {
     bottleNo: string;
     status: string;
+    rating: string | null;
     outReason: string | null;
     outNote: string | null;
     caseNo: string | null;
@@ -226,7 +229,9 @@ export function WineDetailPage() {
                   <th className="num">{t('f.qty')}</th>
                   {sees('seeMerchants') && <th>{t('f.merchant')}</th>}
                   {sees('seeCost') && <th className="num">{t('f.cost')}</th>}
+                  {sees('seeCost') && <th>{t('f.poNo')}</th>}
                   <th>{t('f.purchaseDate')}</th>
+                  <th>{t('f.rating')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -258,7 +263,9 @@ export function WineDetailPage() {
                     </td>
                     {sees('seeMerchants') && <td>{l.merchant ?? '—'}</td>}
                     {sees('seeCost') && <td className="num">{f.money(l.cost, cur)}</td>}
+                    {sees('seeCost') && <td>{l.poNo ?? '—'}</td>}
                     <td>{l.purchaseDate ?? '—'}</td>
+                    <td>{l.ratings?.split(',').join(' · ') ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -291,6 +298,7 @@ export function WineDetailPage() {
                     <td className="small muted">
                       {b.caseNo ?? t('loose')} · {b.locker}
                     </td>
+                    <td className="small">{b.rating ?? ''}</td>
                   </tr>
                 ))}
               </tbody>
@@ -435,6 +443,8 @@ export interface StockForm {
   fxRate: string;
   date: string;
   invoiceNo: string;
+  poNo: string;
+  rating: string;
   note: string;
 }
 export const emptyStock = (cur: string): StockForm => ({
@@ -447,6 +457,8 @@ export const emptyStock = (cur: string): StockForm => ({
   fxRate: '',
   date: '',
   invoiceNo: '',
+  poNo: '',
+  rating: '',
   note: '',
 });
 export const stockBody = (s: StockForm) => ({
@@ -459,6 +471,8 @@ export const stockBody = (s: StockForm) => ({
   fxRate: s.fxRate ? Number(s.fxRate) : undefined,
   date: s.date || undefined,
   invoiceNo: s.invoiceNo || undefined,
+  poNo: s.poNo || undefined,
+  rating: s.rating || undefined,
   note: s.note || undefined,
 });
 
@@ -557,19 +571,32 @@ export function StockFields({
                 onChange={(e) => set({ extraCost: e.target.value })}
               />
             </Field>
-            <Field label={t('f.invoiceNo')}>
-              <input
-                className="input"
-                value={s.invoiceNo}
-                onChange={(e) => set({ invoiceNo: e.target.value })}
-              />
+            <Field label={t('f.poNo')}>
+              <input className="input" value={s.poNo} onChange={(e) => set({ poNo: e.target.value })} />
             </Field>
           </div>
+          <Field label={t('f.supplierInvoiceNo')}>
+            <input
+              className="input"
+              value={s.invoiceNo}
+              onChange={(e) => set({ invoiceNo: e.target.value })}
+            />
+          </Field>
         </>
       )}
-      <Field label={t('f.note')}>
-        <input className="input" value={s.note} onChange={(e) => set({ note: e.target.value })} />
-      </Field>
+      <div className="grid g2">
+        <Field label={t('f.rating')} hint={t('f.ratingHint')}>
+          <input
+            className="input"
+            value={s.rating}
+            onChange={(e) => set({ rating: e.target.value })}
+            maxLength={60}
+          />
+        </Field>
+        <Field label={t('f.note')}>
+          <input className="input" value={s.note} onChange={(e) => set({ note: e.target.value })} />
+        </Field>
+      </div>
     </div>
   );
 }
@@ -1299,6 +1326,9 @@ interface BottleDetail {
   currency: string;
   bottleNo: string;
   status: string;
+  rating: string | null;
+  poNo?: string | null;
+  invoiceNo?: string | null;
   condition: string | null;
   provenance: string | null;
   note: string | null;
@@ -1402,12 +1432,20 @@ export function BottleDetailPage() {
               </dd>
             </>
           )}
+          {sees('seeCost') && (
+            <>
+              <dt>{t('f.poNo')}</dt>
+              <dd>{b.poNo ?? '—'}</dd>
+            </>
+          )}
           {sees('seeMerchants') && (
             <>
               <dt>{t('f.merchant')}</dt>
               <dd>{b.merchant ?? '—'}</dd>
             </>
           )}
+          <dt>{t('f.rating')}</dt>
+          <dd>{b.rating ?? '—'}</dd>
           <dt>{t('f.condition')}</dt>
           <dd>{b.condition ?? '—'}</dd>
           <dt>{t('f.provenance')}</dt>
@@ -1443,13 +1481,17 @@ export function BottleDetailPage() {
 
 function BottleEditDialog(props: { b: BottleDetail; onClose: () => void; onDone: () => void }) {
   const { t } = useI18n();
+  const [rating, setRating] = useState(props.b.rating ?? '');
   const [condition, setCondition] = useState(props.b.condition ?? '');
   const [provenance, setProvenance] = useState(props.b.provenance ?? '');
   const [note, setNote] = useState(props.b.note ?? '');
   const [err, setErr] = useState<unknown>(null);
   const save = async () => {
     try {
-      await api(`/bottles/${props.b.bottleNo}`, { method: 'PATCH', body: { condition, provenance, note } });
+      await api(`/bottles/${props.b.bottleNo}`, {
+        method: 'PATCH',
+        body: { rating, condition, provenance, note },
+      });
       props.onDone();
     } catch (e) {
       setErr(e);
@@ -1470,6 +1512,9 @@ function BottleEditDialog(props: { b: BottleDetail; onClose: () => void; onDone:
         </>
       }
     >
+      <Field label={t('f.rating')}>
+        <input className="input" value={rating} onChange={(e) => setRating(e.target.value)} maxLength={60} />
+      </Field>
       <Field label={t('f.condition')}>
         <input className="input" value={condition} onChange={(e) => setCondition(e.target.value)} />
       </Field>

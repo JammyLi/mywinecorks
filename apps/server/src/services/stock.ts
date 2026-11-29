@@ -129,6 +129,10 @@ export interface StockIn {
   fxRate?: number | null;
   date?: string | null;
   invoiceNo?: string | null;
+  /** 採購單號 — the client's purchase order with the supplier. */
+  poNo?: string | null;
+  /** 評分 — recorded on every bottle of this stock-in. */
+  rating?: string | null;
   note?: string | null;
 }
 
@@ -156,8 +160,8 @@ export function stockIn(db: DB, p: Permissions, wine: WineRow, s: StockIn, who: 
   const lotId = Number(
     db
       .prepare(
-        `INSERT INTO lots (wine_id, merchant_id, unit_cost, currency, fx_rate, extra_cost, base_unit_cost, purchase_date, invoice_no, note, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO lots (wine_id, merchant_id, unit_cost, currency, fx_rate, extra_cost, base_unit_cost, purchase_date, invoice_no, po_no, note, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         wine.id,
@@ -169,17 +173,19 @@ export function stockIn(db: DB, p: Permissions, wine: WineRow, s: StockIn, who: 
         baseUnit,
         date,
         canCost ? clean(s.invoiceNo) || null : null,
+        canCost ? clean(s.poNo) || null : null,
         clean(s.note) || null,
         nowIso(),
       ).lastInsertRowid,
   );
+  const rating = clean(s.rating).slice(0, 60) || null;
   const ins = db.prepare(
-    'INSERT INTO bottles (bottle_no, wine_id, lot_id, case_id, rack_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO bottles (bottle_no, wine_id, lot_id, case_id, rack_id, rating, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
   const nos: string[] = [];
   for (let i = 0; i < qty; i++) {
     const no = nextBottleNo(db);
-    ins.run(no, wine.id, lotId, dest.caseId, dest.rackId, nowIso());
+    ins.run(no, wine.id, lotId, dest.caseId, dest.rackId, rating, nowIso());
     nos.push(no);
   }
   audit(db, who, {
@@ -195,6 +201,8 @@ export function stockIn(db: DB, p: Permissions, wine: WineRow, s: StockIn, who: 
       ...(dest.caseNo ? { case: dest.caseNo } : {}),
       ...(unit !== null ? { unitCost: unit, currency: cur } : {}),
       ...(s.merchant && canMerchant ? { merchant: clean(String(s.merchant)) } : {}),
+      ...(canCost && clean(s.poNo) ? { poNo: clean(s.poNo) } : {}),
+      ...(rating ? { rating } : {}),
       date,
       ...(batch ? { batch } : {}),
     },
