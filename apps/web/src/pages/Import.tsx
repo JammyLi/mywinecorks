@@ -40,6 +40,9 @@ interface Preview {
   issues: Issue[];
   suggestions: Suggestion[];
   ignoredColumns: string[];
+  /** Tabs read (rows of tab n ≥ 1 are numbered base + row) and tabs skipped. */
+  sheets?: { name: string; base: number; rows: number; bottles: number }[];
+  skippedSheets?: string[];
   sample: Record<string, string | number>[];
 }
 
@@ -315,6 +318,12 @@ function PreviewView(props: {
   const lbl = (c: string) => t(COL_LABEL[c] ?? `f.${c}`);
   const list = (xs: (string | number)[], n = 12) =>
     xs.slice(0, n).join(', ') + (xs.length > n ? ` … (+${xs.length - n})` : '');
+  // "善藏1500ml 12" when the file has several tabs, "12" otherwise.
+  const sheets = pv.sheets ?? [];
+  const rowName = (line: number) => {
+    const sh = [...sheets].reverse().find((x) => line >= x.base);
+    return sh && sheets.length > 1 ? `${sh.name} ${line - sh.base}` : String(line);
+  };
   return (
     <div className="stack">
       <div className="card stack">
@@ -330,6 +339,33 @@ function PreviewView(props: {
               </span>
             ))}
         </div>
+        {sheets.length > 1 && (
+          <table className="t small">
+            <thead>
+              <tr>
+                <th>{t('imp.tab')}</th>
+                <th className="num">{t('imp.sum.rows')}</th>
+                <th className="num">{t('imp.sum.bottles')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sheets.map((sh) => (
+                <tr key={sh.name}>
+                  <td>
+                    {sh.name} {/寄放/.test(sh.name) && <span className="tag gold">{t('nav.custody')}</span>}
+                  </td>
+                  <td className="num">{sh.rows}</td>
+                  <td className="num">{sh.bottles}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {(pv.skippedSheets?.length ?? 0) > 0 && (
+          <div className="small muted">
+            {t('imp.skippedTabs')} {pv.skippedSheets!.join('、')}
+          </div>
+        )}
         {pv.ignoredColumns.length > 0 && (
           <div className="small muted">
             {t('imp.ignoredCols')} {pv.ignoredColumns.join('、')}
@@ -347,7 +383,7 @@ function PreviewView(props: {
               <b>{t(`imp.lvl.${i.level}`)}</b> · {t(`imp.${i.code}`)}
               {i.lines.length > 0 && (
                 <div className="small">
-                  {t('imp.lines')}: {list(i.lines)}
+                  {t('imp.lines')}: {list(i.lines.map(rowName))}
                 </div>
               )}
               {i.details.length > 0 && <div className="small">{list(i.details, 8)}</div>}

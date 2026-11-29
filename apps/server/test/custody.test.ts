@@ -297,6 +297,61 @@ describe('custody — charges', () => {
   });
 });
 
+describe('custody — import', () => {
+  it('a 寄放 tab imports stored bottles for its customers (name from 客人, or from 備註1 "… 寄放")', async () => {
+    const { default: ExcelJS } = await import('exceljs');
+    const wb = new ExcelJS.Workbook();
+    const t = wb.addWorksheet('寄放');
+    t.addRow(['客人', '酒窖', '位置', '註', '酒莊', '品名', '年份', '種類', '瓶數', '容量', '備註1']);
+    t.addRow([
+      '',
+      '善藏C5',
+      'I4',
+      '115/05/14入倉',
+      'Torre de Ona',
+      'Reserva Rioja',
+      2007,
+      'R',
+      6,
+      '750ml',
+      '2007 華安扶輪社 寄放',
+    ]);
+    t.addRow([
+      '陳先生',
+      '善藏B7',
+      'M1',
+      '115/05/26入倉',
+      'Leroy',
+      'Bourgogne Rouge',
+      2007,
+      'R',
+      2,
+      '750ml',
+      '',
+    ]);
+    const pv = await owner
+      .post('/api/import/inventory/preview')
+      .set('Content-Type', 'application/octet-stream')
+      .set('x-filename', 'storage.xlsx')
+      .send(Buffer.from(await wb.xlsx.writeBuffer()))
+      .expect(200);
+    expect(pv.body.summary).toMatchObject({ custodyBottles: 8, custodyCustomers: 2 });
+    const issue = (code: string) => pv.body.issues.find((i: { code: string }) => i.code === code)?.details;
+    expect(issue('custodyNewCustomer')).toEqual(['華安扶輪社']);
+    expect(issue('custodyCustomer')).toEqual(['陳先生']);
+    await owner.post('/api/import/inventory/commit').send({ previewId: pv.body.previewId }).expect(200);
+    expect(n("SELECT COUNT(*) n FROM bottles WHERE status = 'stored'")).toBe(8);
+    expect(n("SELECT COUNT(*) n FROM bottles WHERE status = 'in_stock' AND wine_id > 2")).toBe(0);
+    const c = (await owner.get('/api/custody').expect(200)).body.customers;
+    expect(
+      c.map((x: { name: string; bottles: number; since: string }) => [x.name, x.bottles, x.since]),
+    ).toEqual([
+      ['華安扶輪社', 6, '2026-05-14'],
+      ['陳先生', 2, '2026-05-26'],
+    ]);
+  });
+});
+
 describe('custody — permissions and plan', () => {
   it('employee can intake/release but not see charges; viewer only looks', async () => {
     await intake();

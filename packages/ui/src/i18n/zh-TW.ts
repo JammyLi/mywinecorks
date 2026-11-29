@@ -1761,4 +1761,23 @@ export const zhTW: Dict = {
   'f.poNo': '採購單號',
   'f.supplierInvoiceNo': '賣方發票號碼',
   'doc.rating': '評分',
+  'imp.tab': '分頁',
+  'imp.skippedTabs': '沒有匯入的分頁（沒有酒款欄位）：',
+  'imp.sum.custodyBottles': '寄放瓶數',
+  'imp.sum.custodyCustomers': '寄放客人',
+  'imp.cellarLockerSplit':
+    '「酒窖」同時寫了酒窖與酒櫃（例如「善藏B7」）：讀成 酒窖 › 酒櫃，「位置」讀成層架。',
+  'imp.movedPrefix': '「位置」以「移」開頭（已移到）：使用新位置。',
+  'imp.mixedCase': '同一箱裝了好幾款酒：這一箱會包含全部的酒。',
+  'imp.caseSplitLocation':
+    '同一個箱號出現在兩個位置：箱子留在第一次出現的位置；這幾列的酒以散瓶放在各自的位置（箱號記在備註）。',
+  'imp.typeMapped': '種類用文字寫，已換成種類代碼。',
+  'imp.marketText': '國際均價不是數字：記在備註，不匯入為市價。',
+  'imp.marketNot750': '國際均價是 750ml 的價格，但這瓶是其他容量：記在備註，不匯入為市價。',
+  'imp.volumeNotTab': '「容量」和分頁名稱的容量不同。',
+  'imp.volumeText': '「容量」不是瓶子容量：以 750ml 匯入，請檢查。',
+  'imp.custodyNotAllowed': '寄放的列需要「寄放」模組與權限，這些列已略過。',
+  'imp.custodyNoCustomer': '寄放的列沒有客人：請在「客人」欄填入名稱。這些列已略過。',
+  'imp.custodyCustomer': '寄放給現有客人：',
+  'imp.custodyNewCustomer': '寄放給新客人（會新增）：',
 };

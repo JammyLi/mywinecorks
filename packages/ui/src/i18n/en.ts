@@ -1807,6 +1807,26 @@ export const en = {
   'f.poNo': 'PO no.',
   'f.supplierInvoiceNo': "Supplier's invoice no.",
   'doc.rating': 'Rating',
+  'imp.tab': 'Tab',
+  'imp.skippedTabs': 'Tabs not imported (no wine columns):',
+  'imp.sum.custodyBottles': '寄放 bottles',
+  'imp.sum.custodyCustomers': '寄放 customers',
+  'imp.cellarLockerSplit':
+    '酒窖 holds the cellar and the cabinet ("善藏B7"): read as cellar › cabinet, and 位置 as the shelf.',
+  'imp.movedPrefix': '位置 starts with 移 (moved to): the new place is used.',
+  'imp.mixedCase': 'Several wines in one case: the case holds all of them.',
+  'imp.caseSplitLocation':
+    'The same case number is in two places: the case stays where it is first; these bottles go loose in their own place (case number kept in the note).',
+  'imp.typeMapped': 'Wine type written in words, changed to the type code.',
+  'imp.marketText': 'Market price is not a number: kept in the note, not imported as a price.',
+  'imp.marketNot750':
+    'Market price is for 750 ml but the bottle is another size: kept in the note, not imported as a price.',
+  'imp.volumeNotTab': '容量 differs from the size in the tab name.',
+  'imp.volumeText': '容量 is not a bottle size: imported as 750 ml — check these.',
+  'imp.custodyNotAllowed': '寄放 rows need the Customer storage module and permission — rows skipped.',
+  'imp.custodyNoCustomer': '寄放 row without a customer — add the name in the 客人 column. Rows skipped.',
+  'imp.custodyCustomer': '寄放 for an existing customer:',
+  'imp.custodyNewCustomer': '寄放 for a new customer (will be added):',
 };
 
 export type Dict = typeof en;

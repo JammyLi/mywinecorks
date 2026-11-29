@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { sees } from '@mwc/shared';
@@ -54,6 +55,9 @@ function checkKind(req: Parameters<Parameters<Api['get']>[2]>[0], kind: ImportKi
           : has('settings', 'edit') && sees(p, 'seeMerchants');
   if (!ok) throw forbidden();
 }
+
+/** 寄放 rows can be imported when the plan has the Storage module (cloud: always). */
+const custodyInPlan = (req: Request) => !req.ctx.licensing || req.ctx.licensing.hasModule('storage');
 
 export function mountImport(api: Api) {
   /** Remembered "same name" matches (e.g. 吉興 → 吉星). */
@@ -113,7 +117,7 @@ export function mountImport(api: Api) {
     if (!parsed.rows.length) throw badRequest('emptySheet');
     if (parsed.rows.length > MAX_ROWS) throw new ApiError(400, 'tooManyRows', { max: MAX_ROWS });
     const suggestions = kind === 'inventory' ? suggestMerges(parsed.rows, req.ctx.db!) : [];
-    const ctx = { db: req.ctx.db!, p: perms(req), who: actor(req), filename };
+    const ctx = { db: req.ctx.db!, p: perms(req), who: actor(req), filename, custody: custodyInPlan(req) };
     const pl = plan(kind, ctx, parsed.rows, mergesFrom(suggestions), false);
     for (const [id, v] of previews) if (v.expires < Date.now()) previews.delete(id);
     const id = randomBytes(12).toString('base64url');
@@ -134,6 +138,13 @@ export function mountImport(api: Api) {
       issues: pl.issues,
       suggestions,
       ignoredColumns: parsed.ignoredColumns,
+      sheets: parsed.sheets.map((sh) => ({
+        ...sh,
+        bottles: parsed.rows
+          .filter((r) => r.sheet === sh.name)
+          .reduce((n, r) => n + (Number(String(r.qty ?? '').replace(/[^\d.]/g, '')) || 0), 0),
+      })),
+      skippedSheets: parsed.skippedSheets,
       sample: parsed.rows.slice(0, 15),
     };
   });
@@ -159,7 +170,7 @@ export function mountImport(api: Api) {
     )
       throw notFound('previewExpired');
     const db = req.ctx.db!;
-    const ctx = { db, p: perms(req), who: actor(req), filename: pv.filename };
+    const ctx = { db, p: perms(req), who: actor(req), filename: pv.filename, custody: custodyInPlan(req) };
     const result = db.transaction(() => {
       renameMerchants(db, pv.suggestions, body.accepted, ctx.who);
       const pl = plan(kind, ctx, pv.parsed.rows, mergesFrom(pv.suggestions, body.accepted), true);

@@ -19,6 +19,14 @@
   copy, searchable, and exported. Critic scores per wine are now labelled 專家評分.
 - **採購單號 PO no.** on each purchase, beside the supplier's invoice number. Shown on the wine and bottle
   pages, searchable and exported, only for roles that may see cost. Import column: 採購單號 / PO.
+- **Multi-tab Excel import and a standard inventory template:**
+  - Every tab with wine columns is imported together, with counts and problems per tab and row.
+  - The template has one tab per bottle size and a 寄放 tab with a 客人 column.
+  - Client sheets are read as they are: 酒窖 with the cabinet ("善藏B7"), 移 shelves, Taiwan (民國)
+    dates (also from 註 as the stock-in date), dates typed as numbers, and wine types in words.
+  - Cases holding several wines are kept as one case.
+  - Market prices given as text, or per 750 ml for other sizes, go into the note.
+  - The 寄放 tab imports stored bottles and adds new customers.
 - **Manuals:**
   - HQ staff manual (HQ › Manual).
   - Customer guide in the portal (Help).

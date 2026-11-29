@@ -189,7 +189,7 @@ export function savePlan(db: DB, who: Actor, customer: CustomerRow | null, input
 
 // ---------------------------------------------------------------- intake
 
-function newDoc(
+export function newDoc(
   db: DB,
   who: Actor,
   kind: 'intake' | 'release',

@@ -445,4 +445,158 @@ describe('look-alike names (Chinese and existing data)', () => {
     ).expect(200);
     expect(pv.body.suggestions.filter((x: { field: string }) => x.field === 'merchant')).toEqual([]);
   });
+
+  it('reads every tab of a client file: size from the tab, cellar+cabinet in 酒窖, moved shelves, mixed cases, Taiwan dates', async () => {
+    const H = [
+      '酒窖',
+      '位置',
+      '註',
+      '註1',
+      '編號',
+      '國別',
+      '酒莊',
+      '品名',
+      '產區',
+      '年份',
+      '種類',
+      '瓶數',
+      '容量',
+      '酒商',
+      '採購價格',
+      '國際均價\n/750ml',
+      '查價日期\n(國際均價)',
+      '備註',
+      '備註1',
+    ];
+    const wb = new ExcelJS.Workbook();
+    const t750 = wb.addWorksheet('善藏750ml');
+    t750.addRow(H);
+    t750.addRow([
+      '善藏B7',
+      'L4',
+      '115/05/18入倉',
+      '原:鈞太F2',
+      '05-28-20-13',
+      'Argentina',
+      'Achaval Ferrer',
+      'Achaval Ferrer Malbec',
+      'Mendoza',
+      2007,
+      'R',
+      2,
+      '750ml',
+      '',
+      '',
+      882,
+      '2025.11.25',
+    ]);
+    t750.addRow([
+      '善藏B7',
+      'L4',
+      '115/05/18入倉',
+      '',
+      '05-28-20-13',
+      'France',
+      'Leroy',
+      'Leroy Bourgogne Rouge',
+      'Bourgogne',
+      2007,
+      'Sweet',
+      1,
+      '750ml',
+      '',
+      '',
+      '待確認',
+      '',
+    ]);
+    t750.addRow([
+      '善藏C6',
+      '移G1',
+      '114/12/11入倉',
+      '',
+      '10-25-22-12',
+      'France',
+      'Krug',
+      'Krug Grande Cuvée',
+      'Champagne',
+      'NV',
+      'CP',
+      3,
+      '',
+      '',
+      '',
+      9000,
+      '2025.05.28',
+    ]);
+    const t1500 = wb.addWorksheet('善藏1500ml');
+    t1500.addRow(H);
+    t1500.addRow([
+      '善藏C6',
+      'F4',
+      '115/05/08入倉',
+      '',
+      '05-28-20-01',
+      'France',
+      'Joseph Drouhin',
+      'Joseph Drouhin Meursault',
+      'Côte de Beaune',
+      2010,
+      'W',
+      1,
+      '',
+      '',
+      '',
+      2829,
+      '2023.09.22',
+      '750ml',
+    ]);
+    const how = wb.addWorksheet('說明');
+    how.addRow(['一些說明']);
+    const pv = await preview(owner, 'inventory', Buffer.from(await wb.xlsx.writeBuffer())).expect(200);
+    expect(pv.body.sheets.map((x: { name: string; rows: number }) => [x.name, x.rows])).toEqual([
+      ['善藏750ml', 3],
+      ['善藏1500ml', 1],
+    ]);
+    expect(pv.body.skippedSheets).toEqual(['說明']);
+    const codes = pv.body.issues.map((i: { code: string }) => i.code);
+    expect(codes).toEqual(
+      expect.arrayContaining([
+        'cellarLockerSplit',
+        'movedPrefix',
+        'mixedCase',
+        'typeMapped',
+        'marketText',
+        'marketNot750',
+      ]),
+    );
+    expect(pv.body.issues.filter((i: { level: string }) => i.level === 'error')).toEqual([]);
+    await commit(owner, 'inventory', pv.body.previewId).expect(200);
+    const q = (sql: string) => s.db.prepare(sql).all();
+    expect(
+      q(
+        'SELECT c.name cellar, l.code locker, k.code rack FROM racks k JOIN lockers l ON l.id = k.locker_id JOIN cellars c ON c.id = l.cellar_id WHERE k.is_default = 0 ORDER BY 2, 3',
+      ),
+    ).toEqual([
+      { cellar: '善藏', locker: 'B7', rack: 'L4' },
+      { cellar: '善藏', locker: 'C6', rack: 'F4' },
+      { cellar: '善藏', locker: 'C6', rack: 'G1' },
+    ]);
+    // One case, two wines, three bottles.
+    expect(
+      q(
+        "SELECT c.capacity, COUNT(*) n, COUNT(DISTINCT b.wine_id) wines FROM cases c JOIN bottles b ON b.case_id = c.id WHERE c.case_no = '05-28-20-13'",
+      ),
+    ).toEqual([{ capacity: 3, n: 3, wines: 2 }]);
+    expect(
+      q('SELECT DISTINCT purchase_date d FROM lots ORDER BY 1').map((r) => (r as { d: string }).d),
+    ).toEqual(['2025-12-11', '2026-05-08', '2026-05-18']);
+    const magnum = q("SELECT volume_ml v, notes FROM wines WHERE name LIKE '%Meursault%'")[0] as {
+      v: number;
+      notes: string;
+    };
+    expect(magnum.v).toBe(1500);
+    expect(magnum.notes).toContain('國際均價/750ml 2829');
+    expect(q("SELECT type_code t FROM wines WHERE winery = 'Leroy'")).toEqual([{ t: 'DES' }]);
+    expect(q('SELECT COUNT(*) n FROM price_history')).toEqual([{ n: 2 }]); // the text and the magnum prices are notes
+  });
 });

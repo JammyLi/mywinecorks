@@ -9,10 +9,12 @@ import type { DB } from '../db/registry.ts';
 import { nowIso } from '../db/registry.ts';
 import { badRequest } from '../errors.ts';
 import { audit, type Actor } from './audit.ts';
+import { addMonths, newDoc as newCustodyDoc, planFor } from './custody.ts';
 import {
   clean,
   inScope,
   nextBottleNo,
+  nextNo,
   nextWineNo,
   norm,
   searchKey,
@@ -77,6 +79,7 @@ const INVENTORY: Col[] = [
     key: 'country',
     zh: '國家',
     en: 'Country',
+    aliases: ['國別'],
     zhHelp: '',
     enHelp: '',
     example: ['France', 'France', 'Italy'],
@@ -267,10 +270,19 @@ const INVENTORY: Col[] = [
     key: 'note',
     zh: '備註',
     en: 'Note',
-    aliases: ['notes'],
-    zhHelp: '可以有好幾欄（備註、備註1…），匯入時合併',
+    aliases: ['notes', '註'],
+    zhHelp: '可以有好幾欄（備註、備註1、註…），匯入時合併',
     enHelp: 'Several note columns are allowed and combined',
     example: ['', '', '散瓶，位置待確認'],
+  },
+  {
+    key: 'customer',
+    zh: '客人',
+    en: 'Customer',
+    aliases: ['寄放客人', '寄放人'],
+    zhHelp: '只用在「寄放」分頁：這些酒屬於哪位客人（客人名稱）',
+    enHelp: 'Only on the 寄放 (customer storage) tab: whose wine this is (customer name)',
+    example: ['', '', ''],
   },
 ];
 
@@ -434,8 +446,13 @@ function cellText(v: ExcelJS.CellValue): string {
     const o = v as unknown as Record<string, unknown>;
     if (Array.isArray(o.richText)) return (o.richText as { text: string }[]).map((r) => r.text).join('');
     if (o.text !== undefined) return String(o.text);
-    if (o.result !== undefined)
-      return o.result instanceof Date ? o.result.toISOString().slice(0, 10) : String(o.result);
+    if (o.result !== undefined) {
+      const res = o.result as unknown;
+      if (res instanceof Date) return res.toISOString().slice(0, 10);
+      // A formula that ended in an error (#N/A, #REF!…) has no usable value.
+      if (res && typeof res === 'object') return String((res as { error?: string }).error ?? '');
+      return String(res);
+    }
     return '';
   }
   return String(v);
@@ -471,8 +488,14 @@ function parseVintage(raw: string): { vintage: string; extra?: string } {
 function parseDate(raw: string): string | null | undefined {
   const s = clean(raw);
   if (!s) return null;
-  const m = s.match(/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
-  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : undefined; // undefined = invalid
+  // 20230505 (a date typed as a number)
+  const d8 = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (d8 && Number(d8[2]) >= 1 && Number(d8[2]) <= 12) return `${d8[1]}-${d8[2]}-${d8[3]}`;
+  const m = s.match(/(\d{2,4})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
+  if (!m) return undefined; // undefined = invalid
+  // Taiwan (民國) years: 115/05/18 = 2026-05-18 (1911 + 115).
+  const y = m[1].length === 4 ? Number(m[1]) : Number(m[1]) + 1911;
+  return `${y}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
 }
 
 function parseVolume(raw: string): number {
@@ -525,8 +548,24 @@ export interface Parsed {
   rows: Row[];
   missingColumns: string[];
   ignoredColumns: string[];
+  /** Tabs read, in order. Rows of tab n (n ≥ 1) are numbered SHEET_STEP·n + row, tab 0 keeps its row numbers. */
+  sheets: { name: string; base: number; rows: number }[];
+  /** Tabs without the needed columns (instructions, type codes…). */
+  skippedSheets: string[];
+}
+/** Row numbers of the 2nd, 3rd… tab are offset by this, so every row has its own number. */
+export const SHEET_STEP = 100000;
+/** "善藏1500ml 12" for a row of the second tab, "12" for the first. */
+export function lineLabel(sheets: Parsed['sheets'], line: number): string {
+  const sh = [...sheets].reverse().find((x) => line >= x.base);
+  return sh && sheets.length > 1 ? `${sh.name} ${line - sh.base}` : String(line);
 }
 
+/**
+ * Read every tab whose header row has the needed columns (one cellar's file is often split by bottle
+ * size, plus a 寄放 tab). The tab name is kept on each row: it can give the bottle size or mark customer
+ * storage. Tabs without the columns (instructions, type codes) are skipped.
+ */
 export async function parseWorkbook(kind: ImportKind, buf: Buffer): Promise<Parsed> {
   const wb = new ExcelJS.Workbook();
   try {
@@ -535,7 +574,15 @@ export async function parseWorkbook(kind: ImportKind, buf: Buffer): Promise<Pars
     throw badRequest('notExcel');
   }
   const cols = COLUMNS[kind];
-  // Use the first sheet whose header row matches the required columns.
+  const out: Parsed = {
+    kind,
+    rows: [],
+    missingColumns: [],
+    ignoredColumns: [],
+    sheets: [],
+    skippedSheets: [],
+  };
+  let lastMissing: string[] = cols.filter((c) => c.required).map((c) => c.key);
   for (const ws of wb.worksheets) {
     const map: Record<number, string> = {};
     const ignored: string[] = [];
@@ -547,11 +594,18 @@ export async function parseWorkbook(kind: ImportKind, buf: Buffer): Promise<Pars
     });
     const found = new Set(Object.values(map));
     const missing = cols.filter((c) => c.required && !found.has(c.key)).map((c) => c.key);
-    if (missing.length && ws !== wb.worksheets.at(-1)) continue;
-    const rows: Row[] = [];
+    // Our own instruction and type-code tabs, and tabs with fewer than two known columns, are not data.
+    const helper = /^(說明|how to|種類代碼|type codes)$/i.test(ws.name.trim()) || found.size < 2;
+    if (missing.length || helper) {
+      out.skippedSheets.push(ws.name);
+      if (!out.sheets.length) lastMissing = missing;
+      continue;
+    }
+    const base = out.sheets.length * SHEET_STEP;
+    let n = 0;
     ws.eachRow({ includeEmpty: false }, (row, r) => {
       if (r === 1) return;
-      const o: Row = { line: r } as Row;
+      const o: Row = { line: base + r } as Row;
       const notes: string[] = [];
       for (const [col, key] of Object.entries(map)) {
         const raw = cellText(row.getCell(Number(col)).value);
@@ -564,16 +618,17 @@ export async function parseWorkbook(kind: ImportKind, buf: Buffer): Promise<Pars
         } else if (!(key in o) || !o[key]) o[key] = v;
       }
       if (notes.length) o.note = notes.join(' / ');
-      if (Object.entries(o).some(([k, v]) => k !== 'line' && v)) rows.push(o);
+      if (Object.entries(o).some(([k, v]) => k !== 'line' && v)) {
+        o.sheet = ws.name;
+        out.rows.push(o);
+        n++;
+      }
     });
-    return { kind, rows, missingColumns: missing, ignoredColumns: ignored };
+    out.sheets.push({ name: ws.name, base, rows: n });
+    for (const h of ignored) if (!out.ignoredColumns.includes(h)) out.ignoredColumns.push(h);
   }
-  return {
-    kind,
-    rows: [],
-    missingColumns: cols.filter((c) => c.required).map((c) => c.key),
-    ignoredColumns: [],
-  };
+  if (!out.sheets.length) out.missingColumns = lastMissing;
+  return out;
 }
 
 // ---------------------------------------------------------------- name merging (inventory)
@@ -830,6 +885,8 @@ export interface Ctx {
   p: Permissions;
   who: Actor;
   filename: string;
+  /** The plan has the Storage module (寄放 rows can be imported). */
+  custody?: boolean;
 }
 
 interface Plan {
@@ -926,6 +983,132 @@ function storageResolver(ctx: Ctx, issues: Issue[], create: boolean) {
   return { cellarId, lockerId, rackId, pending };
 }
 
+// ---------------------------------------------------------------- inventory row clean-up
+/** Words used for wine types in client sheets → type codes. */
+const TYPE_SYNONYMS: Record<string, string> = {
+  SWEET: 'DES',
+  DESSERT: 'DES',
+  甜酒: 'DES',
+  SPARKLING: 'SP',
+  氣泡酒: 'SP',
+  ROSE: 'ROSE',
+  ROSÉ: 'ROSE',
+  粉紅酒: 'ROSE',
+  RED: 'R',
+  紅酒: 'R',
+  WHITE: 'W',
+  白酒: 'W',
+  CHAMPAGNE: 'CP',
+  香檳: 'CP',
+  FORTIFIED: 'FOR',
+  ORANGE: 'ORA',
+};
+const isCustodySheet = (name?: string) => !!name && /寄放|custody|customer storage/i.test(name);
+/** Bottle size from a tab name: "善藏1500ml" → 1500, "1.5L" → 1500. */
+export function sheetVolume(name?: string): number | null {
+  const m = (name ?? '').match(/(\d+(?:\.\d+)?)\s*(ml|l)\b/i);
+  if (!m) return null;
+  return m[2].toLowerCase() === 'l' ? Math.round(Number(m[1]) * 1000) : Math.round(Number(m[1]));
+}
+/** "2007 華安扶輪社 寄放" → "華安扶輪社" (a leading year equal to the vintage is dropped). */
+export function customerFromNote(note: string | undefined, vintage?: string): string | null {
+  for (const part of (note ?? '').split(' / ')) {
+    if (!part.includes('寄放')) continue;
+    let name = part.replace(/寄放/g, '').trim();
+    const y = name.match(/^(\d{4})\s+(.+)$/);
+    if (y && (!vintage || y[1] === String(vintage).trim())) name = y[2].trim();
+    if (name) return name;
+  }
+  return null;
+}
+
+/**
+ * Bring a client-sheet row into the shape the import expects. Changes are reported as info issues.
+ * - 酒窖 "善藏B7" with 位置 "L4" → cellar 善藏, locker B7, rack L4.
+ * - 位置 "移K3" (moved to K3) → K3.
+ * - No 容量: from the tab name ("善藏1500ml").
+ * - 種類 in words (Sweet, Sparkling…) → type code.
+ * - No purchase date: the Taiwan date in 註 ("115/05/18入倉" → 2026-05-18).
+ * - 國際均價 for a bottle that is not 750 ml, or written as text: kept in the note, not imported.
+ */
+function normaliseRow(r: Row, issues: Issue[]) {
+  const line = r.line;
+  const cel = clean(r.cellar).match(/^(.*[^A-Za-z0-9\s])\s*([A-Za-z]{1,2}\d{1,3})$/);
+  if (cel && !clean(r.rack)) {
+    r.rack = clean(r.locker);
+    r.locker = cel[2];
+    r.cellar = cel[1].trim();
+    addIssue(issues, 'info', 'cellarLockerSplit', line, `${cel[0]} → ${r.cellar} › ${r.locker}`);
+  }
+  for (const k of ['locker', 'rack'] as const) {
+    const v = clean(r[k]);
+    if (/^移\s*\S/.test(v)) {
+      r[k] = v.replace(/^移\s*/, '');
+      addIssue(issues, 'info', 'movedPrefix', line, v);
+    }
+  }
+  if (!clean(r.volume)) {
+    const sv = sheetVolume(r.sheet);
+    if (sv) r.volume = `${sv}ml`;
+  } else {
+    const sv = sheetVolume(r.sheet);
+    const rv = parseVolumeLoose(r.volume);
+    if (sv && rv && sv !== rv) addIssue(issues, 'warn', 'volumeNotTab', line, `${r.sheet}: ${r.volume}`);
+    if (!rv) addIssue(issues, 'warn', 'volumeText', line, r.volume);
+  }
+  const ty = clean(r.type).toUpperCase();
+  if (ty && TYPE_SYNONYMS[ty]) {
+    addIssue(issues, 'info', 'typeMapped', line, `${r.type} → ${TYPE_SYNONYMS[ty]}`);
+    r.type = TYPE_SYNONYMS[ty];
+  }
+  if (!clean(r.purchaseDate) && r.note) {
+    const m = r.note.match(/^(\d{2,3})\/(\d{1,2})\/(\d{1,2})/);
+    if (m) r.purchaseDate = `${Number(m[1]) + 1911}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  }
+  const market = clean(r.market);
+  if (market) {
+    const vol = parseVolume(r.volume ?? '');
+    const n = num(market);
+    const text = `國際均價/750ml ${market}${clean(r.marketDate) ? ` (${clean(r.marketDate)})` : ''}`;
+    if (n === null || Number.isNaN(n)) {
+      r.note = [r.note, text].filter(Boolean).join(' / ');
+      r.market = '';
+      addIssue(issues, 'warn', 'marketText', line, market);
+    } else if (vol !== 750) {
+      r.note = [r.note, text].filter(Boolean).join(' / ');
+      r.market = '';
+      addIssue(issues, 'info', 'marketNot750', line);
+    }
+  }
+}
+/** Like parseVolume, but null when the cell is not a size ("Set"). */
+function parseVolumeLoose(raw: string): number | null {
+  const s = clean(raw).toLowerCase();
+  return Number.isFinite(parseFloat(s)) ? parseVolume(s) : null;
+}
+
+/** A 寄放 customer by name; created when new (numbered like any customer). */
+function customerIdFor(db: DB, ctx: Ctx, name: string): number {
+  const c = db.prepare('SELECT id FROM customers WHERE name = ? ORDER BY id LIMIT 1').get(name) as
+    { id: number } | undefined;
+  if (c) return c.id;
+  const no = nextNo(db, 'customer', 'C-', 4);
+  const id = Number(
+    db
+      .prepare('INSERT INTO customers (customer_no, name, lang, created_at) VALUES (?, ?, ?, ?)')
+      .run(no, name, 'zh-TW', nowIso()).lastInsertRowid,
+  );
+  audit(db, ctx.who, {
+    category: 'customers',
+    action: 'customerCreated',
+    objType: 'customer',
+    objId: no,
+    objLabel: name,
+    reason: ctx.filename,
+  });
+  return id;
+}
+
 function inventoryPlan(ctx: Ctx, rows: Row[], merges: Merges, create: boolean): Plan {
   const { db, p } = ctx;
   const issues: Issue[] = [];
@@ -937,7 +1120,12 @@ function inventoryPlan(ctx: Ctx, rows: Row[], merges: Merges, create: boolean): 
   const types = new Set(
     (db.prepare('SELECT code FROM wine_types').all() as { code: string }[]).map((r) => r.code),
   );
-  const caseSeen = new Map<string, number>();
+  /** Case number → where it is (a case can hold several wines, one row each). */
+  const caseSeen = new Map<string, { loc: string; line: number }>();
+  const caseIds = new Map<string, number>();
+  const custodyCustomers = new Set<string>();
+  const custodyDocs = new Map<number, { id: number; docNo: string }>();
+  let custodyBottles = 0;
   const wineKeys = new Set<string>();
   const newWineKeys = new Set<string>();
   let bottles = 0,
@@ -953,8 +1141,28 @@ function inventoryPlan(ctx: Ctx, rows: Row[], merges: Merges, create: boolean): 
   for (const r0 of rows) {
     const line = r0.line;
     const r: Row = { ...r0 };
+    normaliseRow(r, issues);
     for (const f of ['winery', 'merchant', 'region'] as const)
       if (r[f] && merges[f]?.[r[f]]) r[f] = merges[f]![r[f]];
+    // Customer storage 寄放: rows of a 寄放 tab, or with a 客人 (SPEC §24).
+    const custody = isCustodySheet(r.sheet) || !!clean(r.customer);
+    let customerName: string | null = null;
+    if (custody) {
+      customerName = clean(r.customer) || customerFromNote(r.note, r.vintage);
+      if (!ctx.custody || !(p.functions.storage as string[] | undefined)?.includes('manage')) {
+        addIssue(issues, 'error', 'custodyNotAllowed', line);
+        skipped++;
+        continue;
+      }
+      if (!customerName) {
+        addIssue(issues, 'error', 'custodyNoCustomer', line);
+        skipped++;
+        continue;
+      }
+      const known = db.prepare('SELECT 1 FROM customers WHERE name = ?').get(customerName);
+      addIssue(issues, 'info', known ? 'custodyCustomer' : 'custodyNewCustomer', line, customerName);
+      custodyCustomers.add(customerName);
+    }
     if (!r.winery || !r.name) {
       addIssue(issues, 'error', 'missingWineryName', line);
       skipped++;
@@ -980,18 +1188,27 @@ function inventoryPlan(ctx: Ctx, rows: Row[], merges: Merges, create: boolean): 
     if (r.cellarExtra) addIssue(issues, 'info', 'cellarExtraIgnored', line, r.cellarExtra);
     const cellarName = clean(r.cellar).split(/\r?\n/)[0] || unassignedCellar(db);
     if (!clean(r.cellar)) addIssue(issues, 'warn', 'noCellar', line);
-    const caseNo = clean(r.caseNo);
+    let caseNo = clean(r.caseNo);
+    let caseRepeat = false;
     if (caseNo) {
-      if (caseSeen.has(caseNo)) {
-        addIssue(issues, 'error', 'duplicateCaseInFile', line, caseNo);
-        skipped++;
-        continue;
-      }
-      caseSeen.set(caseNo, line);
-      if (db.prepare('SELECT 1 FROM cases WHERE case_no = ?').get(caseNo)) {
-        addIssue(issues, 'error', 'caseExists', line, caseNo);
-        skipped++;
-        continue;
+      const loc = `${cellarName}|${lockerCode}|${clean(r.rack)}`;
+      const seen = caseSeen.get(caseNo);
+      if (seen && seen.loc === loc) {
+        // Same case, another wine in it (mixed case).
+        caseRepeat = true;
+        addIssue(issues, 'info', 'mixedCase', line, caseNo);
+      } else if (seen) {
+        // Same case number in another place: keep the case where it was first; these bottles go loose here.
+        addIssue(issues, 'warn', 'caseSplitLocation', line, caseNo);
+        r.note = [r.note, `箱號 ${caseNo}`].filter(Boolean).join(' / ');
+        caseNo = '';
+      } else {
+        caseSeen.set(caseNo, { loc, line });
+        if (db.prepare('SELECT 1 FROM cases WHERE case_no = ?').get(caseNo)) {
+          addIssue(issues, 'error', 'caseExists', line, caseNo);
+          skipped++;
+          continue;
+        }
       }
     }
     // money
@@ -1036,7 +1253,8 @@ function inventoryPlan(ctx: Ctx, rows: Row[], merges: Merges, create: boolean): 
       { id: number; wine_no: string; notes: string | null; name: string; vintage: string } | undefined;
     if (!existing) newWineKeys.add(key);
     bottles += qtyN;
-    if (caseNo) cases++;
+    if (custody) custodyBottles += qtyN;
+    if (caseNo && !caseRepeat) cases++;
     if (marketN && canPrice) prices++;
 
     if (!create) continue;
@@ -1106,7 +1324,11 @@ function inventoryPlan(ctx: Ctx, rows: Row[], merges: Merges, create: boolean): 
     }
     if (qtyN > 0) {
       let caseId: number | null = null;
-      if (caseNo) {
+      if (caseNo && caseIds.has(caseNo)) {
+        // Another wine in a case made by an earlier row: it now holds more bottles.
+        caseId = caseIds.get(caseNo)!;
+        db.prepare('UPDATE cases SET capacity = capacity + ? WHERE id = ?').run(qtyN, caseId);
+      } else if (caseNo) {
         caseId = Number(
           db
             .prepare(
@@ -1114,76 +1336,121 @@ function inventoryPlan(ctx: Ctx, rows: Row[], merges: Merges, create: boolean): 
             )
             .run(caseNo, rId, qtyN, uncertain ? 1 : 0, r.note || null, nowIso()).lastInsertRowid,
         );
+        caseIds.set(caseNo, caseId);
         results.cases++;
       }
-      let merchantId: number | null = null;
-      if (canMerchant && r.merchant) {
-        merchantId =
-          (
-            db.prepare('SELECT id FROM merchants WHERE name = ?').get(r.merchant) as
-              { id: number } | undefined
-          )?.id ??
-          Number(db.prepare('INSERT INTO merchants (name) VALUES (?)').run(r.merchant).lastInsertRowid);
-      }
-      const unit = canCost && costN !== null && !Number.isNaN(costN) ? toMinor(String(costN), cur) : null;
-      const baseUnit =
-        unit === null ? null : Math.round(unit * (fx as number) * 10 ** (decimals(base) - decimals(cur)));
-      const lotId = Number(
-        db
-          .prepare(
-            'INSERT INTO lots (wine_id, merchant_id, unit_cost, currency, fx_rate, base_unit_cost, purchase_date, po_no, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          )
-          .run(
-            wineId,
-            merchantId,
-            unit,
-            cur,
-            cur === base ? null : fx,
-            baseUnit,
-            purchaseDate ?? null,
-            canCost
-              ? String(r.poNo ?? '')
-                  .trim()
-                  .slice(0, 80) || null
-              : null,
-            caseNo ? null : r.note || null,
-            nowIso(),
-          ).lastInsertRowid,
-      );
-      const ins = db.prepare(
-        'INSERT INTO bottles (bottle_no, wine_id, lot_id, case_id, rack_id, rating, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      );
       const rating =
         String(r.rating ?? '')
           .trim()
           .slice(0, 60) || null;
-      const nos: string[] = [];
-      for (let i = 0; i < qtyN; i++) {
-        const no = nextBottleNo(db);
-        ins.run(no, wineId, lotId, caseId, rId, rating, nowIso());
-        nos.push(no);
+      if (custody) {
+        // 寄放: the customer's bottles — no purchase lot, never the shop's stock.
+        const custId = customerIdFor(db, ctx, customerName!);
+        const inAt = purchaseDate ?? today(db);
+        let doc = custodyDocs.get(custId);
+        if (!doc) {
+          doc = newCustodyDoc(db, ctx.who, 'intake', custId, 'brought', inAt, { note: ctx.filename });
+          custodyDocs.set(custId, doc);
+        }
+        const plan = planFor(db, custId);
+        const free = plan.freeMonthsBrought > 0 ? addMonths(inAt, plan.freeMonthsBrought) : null;
+        const insB = db.prepare(
+          "INSERT INTO bottles (bottle_no, wine_id, lot_id, case_id, rack_id, status, owner_customer_id, rating, created_at) VALUES (?, ?, NULL, ?, ?, 'stored', ?, ?, ?)",
+        );
+        const insS = db.prepare(
+          "INSERT INTO storage_stays (bottle_id, customer_id, origin, in_doc_id, in_at, free_until) VALUES (?, ?, 'brought', ?, ?, ?)",
+        );
+        const nos: string[] = [];
+        for (let i = 0; i < qtyN; i++) {
+          const no = nextBottleNo(db);
+          const id = Number(insB.run(no, wineId, caseId, rId, custId, rating, nowIso()).lastInsertRowid);
+          insS.run(id, custId, doc.id, inAt, free);
+          nos.push(no);
+        }
+        results.bottles += qtyN;
+        results.firstBottle ||= nos[0];
+        results.lastBottle = nos.at(-1)!;
+        audit(db, ctx.who, {
+          category: 'storage',
+          action: 'custodyIn',
+          objType: 'wine',
+          objId: wineNo,
+          objLabel: `${r.name} ${v.vintage}`,
+          changes: {
+            doc: doc.docNo,
+            customer: customerName,
+            qty: qtyN,
+            bottles: `${nos[0]} – ${nos.at(-1)}`,
+            batch: ctx.filename,
+          },
+          reason: `${ctx.filename} #${line}`,
+        });
+      } else {
+        let merchantId: number | null = null;
+        if (canMerchant && r.merchant) {
+          merchantId =
+            (
+              db.prepare('SELECT id FROM merchants WHERE name = ?').get(r.merchant) as
+                { id: number } | undefined
+            )?.id ??
+            Number(db.prepare('INSERT INTO merchants (name) VALUES (?)').run(r.merchant).lastInsertRowid);
+        }
+        const unit = canCost && costN !== null && !Number.isNaN(costN) ? toMinor(String(costN), cur) : null;
+        const baseUnit =
+          unit === null ? null : Math.round(unit * (fx as number) * 10 ** (decimals(base) - decimals(cur)));
+        const lotId = Number(
+          db
+            .prepare(
+              'INSERT INTO lots (wine_id, merchant_id, unit_cost, currency, fx_rate, base_unit_cost, purchase_date, po_no, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            )
+            .run(
+              wineId,
+              merchantId,
+              unit,
+              cur,
+              cur === base ? null : fx,
+              baseUnit,
+              purchaseDate ?? null,
+              canCost
+                ? String(r.poNo ?? '')
+                    .trim()
+                    .slice(0, 80) || null
+                : null,
+              caseNo ? null : r.note || null,
+              nowIso(),
+            ).lastInsertRowid,
+        );
+        const ins = db.prepare(
+          'INSERT INTO bottles (bottle_no, wine_id, lot_id, case_id, rack_id, rating, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        );
+        const nos: string[] = [];
+        for (let i = 0; i < qtyN; i++) {
+          const no = nextBottleNo(db);
+          ins.run(no, wineId, lotId, caseId, rId, rating, nowIso());
+          nos.push(no);
+        }
+        results.bottles += qtyN;
+        results.firstBottle ||= nos[0];
+        results.lastBottle = nos.at(-1)!;
+        audit(db, ctx.who, {
+          category: 'inventory',
+          action: 'stockIn',
+          objType: 'wine',
+          objId: wineNo,
+          objLabel: `${r.name} ${v.vintage}`,
+          changes: {
+            qty: qtyN,
+            bottles: `${nos[0]} – ${nos.at(-1)}`,
+            ...(caseNo ? { case: caseNo } : {}),
+            ...(unit !== null ? { unitCost: unit, currency: cur } : {}),
+            ...(merchantId ? { merchant: r.merchant } : {}),
+            ...(uncertain ? { location_uncertain: true } : {}),
+            batch: ctx.filename,
+          },
+          reason: `${ctx.filename} #${line}`,
+        });
       }
-      results.bottles += qtyN;
-      results.firstBottle ||= nos[0];
-      results.lastBottle = nos.at(-1)!;
-      audit(db, ctx.who, {
-        category: 'inventory',
-        action: 'stockIn',
-        objType: 'wine',
-        objId: wineNo,
-        objLabel: `${r.name} ${v.vintage}`,
-        changes: {
-          qty: qtyN,
-          bottles: `${nos[0]} – ${nos.at(-1)}`,
-          ...(caseNo ? { case: caseNo } : {}),
-          ...(unit !== null ? { unitCost: unit, currency: cur } : {}),
-          ...(merchantId ? { merchant: r.merchant } : {}),
-          ...(uncertain ? { location_uncertain: true } : {}),
-          batch: ctx.filename,
-        },
-        reason: `${ctx.filename} #${line}`,
-      });
-      if (caseNo)
+      if (caseNo && !caseRepeat)
         audit(db, ctx.who, {
           category: 'inventory',
           action: 'caseCreated',
@@ -1227,6 +1494,8 @@ function inventoryPlan(ctx: Ctx, rows: Row[], merges: Merges, create: boolean): 
       newCellars: st.pending.cellars.size,
       newLockers: st.pending.lockers.size,
       newRacks: st.pending.racks.size,
+      custodyBottles,
+      custodyCustomers: custodyCustomers.size,
     },
     apply: () => results,
   };
@@ -1450,36 +1719,50 @@ export async function template(
     prices: zh ? '市場價格' : 'Market prices',
     merchants: zh ? '酒商' : 'Merchants',
   }[kind];
-  const ws = wb.addWorksheet(sheetName);
-  const head = ws.addRow(cols.map((c) => (zh ? c.zh : c.en)));
-  head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  head.eachCell((cell, i) => {
-    const c = cols[i - 1];
-    cell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: c.required ? 'FF5E1A24' : 'FF6E6863' },
-    };
-    const help = zh ? c.zhHelp : c.enHelp;
-    if (help) cell.note = help;
-  });
-  const n = Math.max(...cols.map((c) => c.example.length));
-  for (let i = 0; i < n; i++) ws.addRow(cols.map((c) => c.example[i] ?? ''));
-  cols.forEach(
-    (c, i) =>
-      (ws.getColumn(i + 1).width = Math.max(
-        10,
-        (zh ? c.zh : c.en).length * (zh ? 2.4 : 1.3),
-        ...c.example.map((e) => String(e).length + 2),
-      )),
-  );
-  ws.views = [{ state: 'frozen', ySplit: 1 }];
+  /** One data tab: header row (required columns dark red, help as cell notes) and optional example rows. */
+  const dataSheet = (name: string, tabCols: Col[], examples: boolean) => {
+    const ws = wb.addWorksheet(name);
+    const head = ws.addRow(tabCols.map((c) => (zh ? c.zh : c.en)));
+    head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    head.eachCell((cell, i) => {
+      const c = tabCols[i - 1];
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: c.required ? 'FF5E1A24' : 'FF6E6863' },
+      };
+      const help = zh ? c.zhHelp : c.enHelp;
+      if (help) cell.note = help;
+    });
+    if (examples) {
+      const n = Math.max(...tabCols.map((c) => c.example.length));
+      for (let i = 0; i < n; i++) ws.addRow(tabCols.map((c) => c.example[i] ?? ''));
+    }
+    tabCols.forEach(
+      (c, i) =>
+        (ws.getColumn(i + 1).width = Math.max(
+          10,
+          (zh ? c.zh : c.en).length * (zh ? 2.4 : 1.3),
+          ...c.example.map((e) => String(e).length + 2),
+        )),
+    );
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+  };
+  if (kind === 'inventory') {
+    // Standard layout (as in clients' own files): one tab per bottle size, and a 寄放 tab for customer storage.
+    const stock = cols.filter((c) => c.key !== 'customer');
+    const custody = [cols.find((c) => c.key === 'customer')!, ...stock];
+    dataSheet('750ml', stock, true);
+    dataSheet('1500ml', stock, false);
+    dataSheet('375ml', stock, false);
+    dataSheet('寄放', custody, false);
+  } else dataSheet(sheetName, cols, true);
 
   const info = wb.addWorksheet(zh ? '說明' : 'How to');
   info.addRow([zh ? `${sheetName}匯入範本` : `${sheetName} import template`]).font = { bold: true, size: 14 };
   const lines = zh
     ? [
-        '1. 在第一個工作表填資料。第一列是欄位名稱，請不要修改；深紅色欄位為必填。',
+        '1. 在資料分頁填資料。第一列是欄位名稱，請不要修改；深紅色欄位為必填。',
         '2. 範例資料請刪除或改成你的資料。',
         '3. 不需要的欄位可以整欄刪除，欄位順序可以調整；中文或英文欄位名稱都可以。',
         `4. 金額用系統幣別（${currency}），不用輸入貨幣符號。`,
@@ -1487,12 +1770,15 @@ export async function template(
         ...(kind === 'inventory'
           ? [
               '6. 一列＝同一款酒放在同一個位置的一批瓶數。酒莊＋品名＋年份＋容量相同就視為同一款酒。',
-              '7. 已存在的箱號不會重複匯入。',
+              '7. 已存在的箱號不會重複匯入。同一箱裝好幾款酒時，每款酒一列、填同一個箱號。',
+              '8. 可以分好幾個分頁（例如依容量：750ml、1500ml、375ml），全部一起匯入。分頁名稱有容量時，「容量」空白就用分頁的容量。',
+              '9. 「寄放」分頁放客人寄放的酒：每列在「客人」欄填客人名稱。這些酒屬於客人，不算在庫存。需要方案含寄放。',
+              '10. 日期可以寫民國年，例如 115/05/18（＝2026-05-18）。',
             ]
           : []),
       ]
     : [
-        '1. Fill in the first sheet. Keep the header row; dark red columns are required.',
+        '1. Fill in the data tab(s). Keep the header row; dark red columns are required.',
         '2. Delete the example rows or overwrite them.',
         '3. Delete columns you do not need and reorder as you like; Chinese or English headers both work.',
         `4. Amounts are in your base currency (${currency}), without currency symbols.`,
@@ -1500,7 +1786,10 @@ export async function template(
         ...(kind === 'inventory'
           ? [
               '6. One row = a batch of bottles of one wine in one place. Same winery + name + vintage + size = same wine.',
-              '7. Case numbers that already exist are skipped.',
+              '7. Case numbers that already exist are skipped. A case holding several wines: one row per wine, same case number.',
+              '8. You may use several tabs (e.g. by size: 750ml, 1500ml, 375ml); all are imported together. When a tab name has a size, it is used for rows without one.',
+              '9. The 寄放 tab is for wine you keep for customers: put the customer name in the Customer column. These bottles belong to the customer and are not your stock. Needs the Customer storage module.',
+              '10. Taiwan (民國) years work in dates, e.g. 115/05/18 = 2026-05-18.',
             ]
           : []),
       ];
