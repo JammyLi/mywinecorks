@@ -1347,3 +1347,6 @@ dl.kv dd {
   .manual { grid-template-columns: 1fr; gap: 12px; }
   .manual-toc { position: static; flex-direction: row; flex-wrap: wrap; }
 }
+
+/* Customer storage receipts: signature lines */
+.doc .sign { min-width: 220px; padding-top: 6px; border-top: 1px solid #201f1d; text-align: center; font-size: 13px; }

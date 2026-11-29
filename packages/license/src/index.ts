@@ -6,7 +6,7 @@
  */
 import crypto from 'node:crypto';
 
-export const LICENSE_MODULES = ['inventory', 'portal', 'ai'] as const;
+export const LICENSE_MODULES = ['inventory', 'portal', 'ai', 'storage'] as const;
 export type LicenseModule = (typeof LICENSE_MODULES)[number];
 
 export interface LicenseLimits {

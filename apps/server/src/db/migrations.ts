@@ -520,4 +520,112 @@ CREATE INDEX wines_region ON wines(region);
 CREATE INDEX wines_country ON wines(country);
 `,
   },
+  {
+    id: 10,
+    name: 'customer_storage',
+    sql: `
+-- Customer storage 寄放 (SPEC §24). A bottle owned by a customer has status 'stored' while it is here and
+-- 'released' after it leaves; it is never the client's stock (no value, catalog, orders).
+ALTER TABLE bottles ADD COLUMN owner_customer_id INTEGER REFERENCES customers(id);
+CREATE INDEX bottles_owner ON bottles(owner_customer_id, status);
+
+-- Intake and release receipts.
+CREATE TABLE storage_docs (
+  id INTEGER PRIMARY KEY,
+  doc_no TEXT NOT NULL UNIQUE,            -- SI-0001 intake / SR-0001 release
+  kind TEXT NOT NULL,                     -- intake / release
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  source TEXT NOT NULL,                   -- intake: order / brought · release: pickup / delivery / buyback
+  order_id INTEGER REFERENCES orders(id),
+  request_id INTEGER,                     -- portal pick-up request, if any
+  at TEXT NOT NULL,
+  note TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX storage_docs_customer ON storage_docs(customer_id, at);
+
+-- One row per bottle per stay: in → out. Charges are worked out from these.
+CREATE TABLE storage_stays (
+  id INTEGER PRIMARY KEY,
+  bottle_id INTEGER NOT NULL REFERENCES bottles(id),
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  origin TEXT NOT NULL,                   -- bought (here) / brought (by the customer)
+  in_doc_id INTEGER NOT NULL REFERENCES storage_docs(id),
+  out_doc_id INTEGER REFERENCES storage_docs(id),
+  in_at TEXT NOT NULL,                    -- YYYY-MM-DD
+  out_at TEXT,                            -- YYYY-MM-DD, NULL while stored
+  free_until TEXT,                        -- YYYY-MM-DD, no charge before this day
+  declared_value INTEGER,                 -- per bottle, minor units of the base currency
+  condition TEXT
+);
+CREATE INDEX storage_stays_customer ON storage_stays(customer_id, out_at);
+CREATE INDEX storage_stays_bottle ON storage_stays(bottle_id, out_at);
+
+-- Charge plan per customer; customer_id NULL = the default plan.
+CREATE TABLE storage_plans (
+  id INTEGER PRIMARY KEY,
+  customer_id INTEGER UNIQUE REFERENCES customers(id),
+  basis TEXT NOT NULL DEFAULT 'none',     -- none / bottle / case / slot / flat
+  rate INTEGER NOT NULL DEFAULT 0,        -- minor units per unit per month (30 days)
+  slots INTEGER NOT NULL DEFAULT 0,       -- slot basis: lockers/slots rented
+  free_months_bought INTEGER NOT NULL DEFAULT 0,
+  free_months_brought INTEGER NOT NULL DEFAULT 0,
+  billing TEXT NOT NULL DEFAULT 'monthly', -- monthly / quarterly / yearly
+  note TEXT,
+  updated_by INTEGER REFERENCES users(id),
+  updated_at TEXT NOT NULL
+);
+INSERT INTO storage_plans (customer_id, basis, updated_at) VALUES (NULL, 'none', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+
+-- Statements for a period; payment is recorded, not taken (decision 4).
+CREATE TABLE storage_statements (
+  id INTEGER PRIMARY KEY,
+  statement_no TEXT NOT NULL UNIQUE,      -- ST-0001
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  period_start TEXT NOT NULL,             -- YYYY-MM-DD (inclusive)
+  period_end TEXT NOT NULL,               -- YYYY-MM-DD (inclusive)
+  basis TEXT NOT NULL,
+  quantity REAL NOT NULL,                 -- bottle-days / case-days / slot-months / months
+  rate INTEGER NOT NULL,
+  amount INTEGER NOT NULL,                -- minor units
+  currency TEXT NOT NULL,
+  detail TEXT NOT NULL,                   -- JSON: per-wine bottle-days etc.
+  status TEXT NOT NULL DEFAULT 'unpaid',  -- unpaid / paid / void
+  paid_at TEXT,
+  paid_note TEXT,
+  void_reason TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+-- One live (not void) statement per customer and period is enforced by the app.
+CREATE INDEX storage_statements_period ON storage_statements(customer_id, period_start, period_end);
+CREATE INDEX storage_statements_status ON storage_statements(status, customer_id);
+
+-- Pick-up / delivery requests from the portal.
+CREATE TABLE storage_requests (
+  id INTEGER PRIMARY KEY,
+  portal_id TEXT UNIQUE,                  -- id in the portal service
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  kind TEXT NOT NULL,                     -- pickup / delivery
+  items TEXT NOT NULL,                    -- JSON [{wineNo, qty}]
+  address TEXT,
+  wanted_date TEXT,
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'new',     -- new / done / declined
+  doc_id INTEGER REFERENCES storage_docs(id),
+  created_at TEXT NOT NULL,
+  handled_by INTEGER REFERENCES users(id),
+  handled_at TEXT
+);
+
+-- Roles made from templates get the new Storage permissions (the Owner has everything anyway).
+UPDATE roles SET permissions = json_set(permissions, '$.functions.storage', json('["view","manage","charges"]'))
+  WHERE is_owner = 0 AND template IN ('admin', 'manager');
+UPDATE roles SET permissions = json_set(permissions, '$.functions.storage', json('["view","manage"]'))
+  WHERE is_owner = 0 AND template = 'employee';
+UPDATE roles SET permissions = json_set(permissions, '$.functions.storage', json('["view"]'))
+  WHERE is_owner = 0 AND template IN ('picker', 'viewer');
+`,
+  },
 ];

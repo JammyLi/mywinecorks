@@ -58,7 +58,7 @@ export function resolveDest(db: DB, p: Permissions, d: Dest): Resolved {
     if (!c || !inScope(p, cellarOfRack(db, c.rack_id)!)) throw badRequest('caseNotFound');
     const count = (
       db
-        .prepare("SELECT COUNT(*) n FROM bottles WHERE case_id = ? AND status IN ('in_stock','reserved')")
+        .prepare("SELECT COUNT(*) n FROM bottles WHERE case_id = ? AND status IN ('in_stock','reserved','stored')")
         .get(c.id) as { n: number }
     ).n;
     return {
@@ -264,7 +264,7 @@ export function moveItems(db: DB, p: Permissions, body: MoveBody, who: Actor) {
       | undefined;
     if (!b || !inScope(p, cellarOfRack(db, b.rack_id)!))
       throw new ApiError(404, 'bottleNotFound', { bottleNo: no });
-    if (b.status !== 'in_stock' && b.status !== 'reserved')
+    if (b.status !== 'in_stock' && b.status !== 'reserved' && b.status !== 'stored')
       throw new ApiError(400, 'bottleNotInStock', { bottleNo: no });
     return b;
   });
@@ -294,7 +294,7 @@ export function moveItems(db: DB, p: Permissions, body: MoveBody, who: Actor) {
   const count = d.caseId
     ? (
         db
-          .prepare("SELECT COUNT(*) n FROM bottles WHERE case_id = ? AND status IN ('in_stock','reserved')")
+          .prepare("SELECT COUNT(*) n FROM bottles WHERE case_id = ? AND status IN ('in_stock','reserved','stored')")
           .get(d.caseId) as { n: number }
       ).n
     : 0;
@@ -348,6 +348,7 @@ export function stockOut(db: DB, p: Permissions, body: StockoutBody, who: Actor)
       { id: number; bottle_no: string; status: string; rack_id: number } | undefined;
     if (!b || !inScope(p, cellarOfRack(db, b.rack_id)!)) problems.push({ code: 'bottleNotFound', ref: raw });
     else if (b.status === 'reserved') problems.push({ code: 'bottleReserved', ref: b.bottle_no });
+    else if (b.status === 'stored') problems.push({ code: 'bottleStored', ref: b.bottle_no });
     else if (b.status !== 'in_stock') problems.push({ code: 'bottleNotInStock', ref: b.bottle_no });
     else ids.add(b.id);
   }

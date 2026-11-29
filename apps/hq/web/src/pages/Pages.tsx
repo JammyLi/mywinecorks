@@ -8,7 +8,7 @@ import { useHqT } from '../i18n.ts';
 import { useHq } from '../session.tsx';
 
 type Limits = { bottles: number | null; ordersPerMonth: number | null; users: number | null };
-const MODULES = ['inventory', 'portal', 'ai'] as const;
+const MODULES = ['inventory', 'portal', 'ai', 'storage'] as const;
 const STATUSES = ['lead', 'trial', 'active', 'past_due', 'locked', 'cancelled'] as const;
 const today = () => new Date().toISOString().slice(0, 10);
 const plusYear = (d: string) => `${Number(d.slice(0, 4)) + 1}${d.slice(4)}`;

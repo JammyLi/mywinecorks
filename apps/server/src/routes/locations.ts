@@ -47,7 +47,7 @@ export function mountLocations(api: Api) {
       .all() as Record<string, unknown>[];
     const lockers = db
       .prepare(
-        `SELECT l.*, (SELECT COUNT(*) FROM bottles b JOIN racks k ON k.id = b.rack_id WHERE k.locker_id = l.id AND b.status IN ('in_stock','reserved')) bottles,
+        `SELECT l.*, (SELECT COUNT(*) FROM bottles b JOIN racks k ON k.id = b.rack_id WHERE k.locker_id = l.id AND b.status IN ('in_stock','reserved','stored')) bottles,
           (SELECT COUNT(*) FROM cases c JOIN racks k ON k.id = c.rack_id WHERE k.locker_id = l.id AND c.location_uncertain = 1) uncertain
          FROM lockers l`,
       )
@@ -55,8 +55,8 @@ export function mountLocations(api: Api) {
     lockers.sort((a, b) => String(a.code).localeCompare(String(b.code), 'zh-Hant', { numeric: true }));
     const racks = db
       .prepare(
-        `SELECT k.*, (SELECT COUNT(*) FROM bottles b WHERE b.rack_id = k.id AND b.status IN ('in_stock','reserved')) bottles,
-          (SELECT COUNT(*) FROM cases c WHERE c.rack_id = k.id AND EXISTS (SELECT 1 FROM bottles b WHERE b.case_id = c.id AND b.status IN ('in_stock','reserved'))) cases
+        `SELECT k.*, (SELECT COUNT(*) FROM bottles b WHERE b.rack_id = k.id AND b.status IN ('in_stock','reserved','stored')) bottles,
+          (SELECT COUNT(*) FROM cases c WHERE c.rack_id = k.id AND EXISTS (SELECT 1 FROM bottles b WHERE b.case_id = c.id AND b.status IN ('in_stock','reserved','stored'))) cases
          FROM racks k ORDER BY is_default DESC, code`,
       )
       .all() as Record<string, unknown>[];

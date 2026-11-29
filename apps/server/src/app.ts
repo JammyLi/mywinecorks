@@ -21,6 +21,7 @@ import { mountFirstRun } from './routes/firstrun.ts';
 import { mountUpdates } from './routes/updates.ts';
 import { mountProvision } from './routes/provision.ts';
 import { mountCatalogs } from './routes/catalogs.ts';
+import { mountCustody } from './routes/custody.ts';
 import { mountPortal } from './routes/portal.ts';
 import { PortalClient } from './services/portal.ts';
 import { AiClient } from './services/ai.ts';
@@ -120,6 +121,7 @@ export function createApp(cfg: Config, registry = new Registry(cfg.dataDir)) {
   mountUpdates(api);
   mountProvision(api);
   mountCatalogs(api);
+  mountCustody(api);
   mountPortal(api);
   mountAi(api);
 

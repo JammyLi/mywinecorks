@@ -1,4 +1,5 @@
 /** Orders, customers and company settings (SPEC §8, ported from MyWines orders.js / m2.js). */
+import { needCustody } from './custody.ts';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { CUSTOMER_KINDS, PAYMENT_METHODS, can, lineAmount, orderTotals, sees } from '@mwc/shared';
@@ -86,7 +87,7 @@ export function mountOrders(api: Api) {
         customerId: z.number().int().nullable().optional(),
         orderDate: z.string().optional(),
         deliveryDate: z.string().nullable().optional(),
-        delivery: z.enum(['ship', 'pickup']).optional(),
+        delivery: z.enum(['ship', 'pickup', 'storage']).optional(),
         lang: Lang.optional(),
         address: z.string().max(500).nullable().optional(),
         note: z.string().max(2000).nullable().optional(),
@@ -106,6 +107,7 @@ export function mountOrders(api: Api) {
           .optional(),
       })
       .parse(req.body);
+    if (b.delivery === 'storage') needCustody(req);
     const o = open(req);
     return tx(req, () => detail(req, updateOrder(req.ctx.db!, perms(req), actor(req), o, b)));
   });

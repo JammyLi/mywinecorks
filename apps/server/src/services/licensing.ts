@@ -142,7 +142,7 @@ export class Licensing implements LicenseView {
       if (only && t.slug !== only) continue;
       const db = this.registry.tenantDb(t.slug);
       bottles += (
-        db.prepare("SELECT COUNT(*) n FROM bottles WHERE status IN ('in_stock','reserved')").get() as {
+        db.prepare("SELECT COUNT(*) n FROM bottles WHERE status IN ('in_stock','reserved','stored')").get() as {
           n: number;
         }
       ).n;
@@ -439,7 +439,7 @@ export class CloudWorkspaceLicense implements LicenseView {
         ordersPerMonth: usage(lim.ordersPerMonth, c.ordersThisMonth),
         users: usage(lim.users, c.users),
       },
-      modules: p?.modules ?? ['inventory', 'portal', 'ai'],
+      modules: p?.modules ?? ['inventory', 'portal', 'ai', 'storage'],
     };
   }
   assertRoom(kind: 'bottles' | 'ordersPerMonth' | 'users', adding = 1) {

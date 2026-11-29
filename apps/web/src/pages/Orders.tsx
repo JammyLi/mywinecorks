@@ -299,7 +299,7 @@ export function OrderPage() {
   const f = useFmt();
   const nav = useNavigate();
   const toast = useToast();
-  const { can, sees } = useSession();
+  const { can, sees, me } = useSession();
   const { data, error, reload } = useApi<OrderDetail>('/orders/' + no);
   const { data: customers } = useApi<{ id: number; customerNo: string; name: string; lang: string }[]>(
     can('customers', 'view') ? '/customers' : null,
@@ -585,6 +585,10 @@ export function OrderPage() {
             options={[
               { value: 'ship', label: t('ord.deliveryShip') },
               { value: 'pickup', label: t('ord.deliveryPickup') },
+              // Customer storage 寄放: sold, kept here for the customer (SPEC §24).
+              ...(me?.license.modules.includes('storage' as never)
+                ? [{ value: 'storage', label: t('ord.deliveryStorage') }]
+                : []),
             ]}
           />
         </Field>

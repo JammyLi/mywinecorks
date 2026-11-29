@@ -77,6 +77,7 @@ export const en = {
   'hq.mod.inventory': 'Cellar',
   'hq.mod.portal': 'Customer portal',
   'hq.mod.ai': 'AI assistant',
+  'hq.mod.storage': 'Customer storage',
   'hq.kind': 'Hosting',
   'hq.kind.selfhost': 'Self-hosted',
   'hq.kind.cloud': 'Cloud',

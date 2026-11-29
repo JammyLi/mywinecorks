@@ -11,6 +11,8 @@ import { LicenseBanner, LockScreen } from './pages/License.tsx';
 const NAV: {
   to: string;
   icon: string;
+  /** License module the item needs (hidden when not in the plan). */
+  plan?: string;
   key: string;
   module?: Module;
   action?: string;
@@ -30,6 +32,7 @@ const NAV: {
   { to: '/orders', icon: 'order', key: 'nav.orders', module: 'orders' },
   { to: '/prices', icon: 'price', key: 'nav.prices', module: 'prices' },
   { to: '/customers', icon: 'people', key: 'nav.customers', module: 'customers' },
+  { to: '/custody', icon: 'keep', key: 'nav.custody', module: 'storage', plan: 'storage' },
   { to: '/catalogs', icon: 'lists', key: 'nav.catalogs', module: 'catalogs' },
   { to: '/reports', icon: 'chart', key: 'nav.reports', module: 'reports' },
   { to: '/import', icon: 'upload', key: 'nav.import', module: 'importExport', action: 'import' },
@@ -55,7 +58,8 @@ export function Layout() {
     (i) =>
       (!locked || i.to === '/settings') &&
       (!i.module || can(i.module, i.action ?? 'view')) &&
-      (!i.ai || ai(i.ai)),
+      (!i.ai || ai(i.ai)) &&
+      (!i.plan || me.license.modules.includes(i.plan as never)),
   );
   const changeLang = (l: 'zh-TW' | 'en') => {
     setLang(l);
@@ -69,6 +73,7 @@ export function Layout() {
   };
   const moreActive = [
     '/storage',
+    '/custody',
     '/orders',
     '/prices',
     '/customers',

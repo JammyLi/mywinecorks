@@ -45,7 +45,7 @@ export function Loc(props: { cellar: string; locker: string; rack: string; rackD
 export function StatusTag({ status }: { status: string }) {
   const { t } = useI18n();
   const cls =
-    status === 'in_stock' ? 'ok' : status === 'reserved' ? 'gold' : status === 'broken' ? 'warn' : '';
+    status === 'in_stock' ? 'ok' : status === 'reserved' || status === 'stored' ? 'gold' : status === 'broken' ? 'warn' : '';
   return <span className={'tag ' + cls}>{t(`st.${status}`)}</span>;
 }
 
@@ -256,7 +256,7 @@ function fmtVal(t: (k: string) => string, k: string, v: unknown, money?: (m: num
   if (k === 'status') return t(`st.${v}`);
   if (k === 'method' && typeof v === 'string') return t(`pm.${v}`);
   if (k === 'delivery' && typeof v === 'string')
-    return t(v === 'pickup' ? 'ord.deliveryPickup' : 'ord.deliveryShip');
+    return t(v === 'pickup' ? 'ord.deliveryPickup' : v === 'storage' ? 'ord.deliveryStorage' : 'ord.deliveryShip');
   if (k === 'lang' && typeof v === 'string') return v === 'en' ? 'English' : '繁體中文';
   if (v && typeof v === 'object' && 'qty' in v) {
     // An order line: "2 × NT$3,000 −5%"

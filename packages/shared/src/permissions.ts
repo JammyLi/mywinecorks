@@ -13,6 +13,8 @@ export const MODULES = {
   orders: ['view', 'create', 'edit', 'confirm', 'ship', 'cancel'],
   customers: ['view', 'create', 'edit'],
   catalogs: ['view', 'edit'],
+  /** Customer storage 寄放 (SPEC §24): manage = intake/release/plans; charges = statements and amounts. */
+  storage: ['view', 'manage', 'charges'],
   reports: ['view'],
   importExport: ['import', 'export'],
   labels: ['print'],

@@ -265,7 +265,7 @@ export function CustomerPage() {
   const f = useFmt();
   const nav = useNavigate();
   const toast = useToast();
-  const { can, isOwner, sees } = useSession();
+  const { can, isOwner, sees, me } = useSession();
   const newOrder = useNewOrder();
   const { data, error, reload } = useApi<{
     customer: Customer;
@@ -334,6 +334,11 @@ export function CustomerPage() {
             ＋ {t('ord.new')}
           </button>
         ) : null}
+        {can('storage', 'view') && me?.license.modules.includes('storage' as never) && (
+          <Link className="btn" to={'/custody/' + c.customerNo}>
+            {t('nav.custody')}
+          </Link>
+        )}
         {can('customers', 'edit') && (
           <button className="btn" onClick={() => setEdit(true)}>
             {t('edit')}

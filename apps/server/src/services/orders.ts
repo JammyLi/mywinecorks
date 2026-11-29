@@ -4,6 +4,7 @@
  * or cancelled (releases bottles). Invoicing and payments are tracked beside the status.
  * Sale prices, cost and margin are only returned to roles allowed to see them.
  */
+import { intakeFromOrder } from './custody.ts';
 import { catalogPriceFor } from './catalogs.ts';
 import { can, lineAmount, orderTotals, payStatus, sees, type Permissions } from '@mwc/shared';
 import type { DB } from '../db/registry.ts';
@@ -474,7 +475,7 @@ export interface OrderPatch {
   customerId?: number | null;
   orderDate?: string;
   deliveryDate?: string | null;
-  delivery?: 'ship' | 'pickup';
+  delivery?: 'ship' | 'pickup' | 'storage';
   lang?: 'zh-TW' | 'en';
   address?: string | null;
   note?: string | null;
@@ -853,7 +854,11 @@ export function shipOrder(
   useHeld: boolean,
 ) {
   if (o.status !== 'confirmed' && o.status !== 'picked') throw conflict('orderNotConfirmed');
+  // Delivery "storage" (寄放, SPEC §24): sold, but the bottles stay here, owned by the customer.
+  const keep_ = o.delivery === 'storage';
+  if (keep_ && !o.customer_id) throw badRequest('customerRequired');
   const groups = matchBottles(db, p, o, scanned, useHeld || o.status === 'picked');
+  const stored: number[] = [];
   let shipped = 0;
   const prices = sees(p, 'seeCustomerPrices');
   const at = nowIso();
@@ -869,7 +874,8 @@ export function shipOrder(
       nos.push(
         (db.prepare('SELECT bottle_no FROM bottles WHERE id = ?').get(id) as { bottle_no: string }).bottle_no,
       );
-      db.prepare("UPDATE bottles SET status = 'shipped', out_at = ? WHERE id = ?").run(at, id);
+      if (keep_) stored.push(id);
+      else db.prepare("UPDATE bottles SET status = 'shipped', out_at = ? WHERE id = ?").run(at, id);
       db.prepare(
         "INSERT INTO order_bottles (order_id, line_id, bottle_id, state) VALUES (?, ?, ?, 'shipped') ON CONFLICT(order_id, bottle_id) DO UPDATE SET state = 'shipped', line_id = excluded.line_id",
       ).run(o.id, g.line.id, id);
@@ -899,7 +905,8 @@ export function shipOrder(
     at,
     o.id,
   );
-  logOrder(db, who, o, 'orderShipped', { bottles: shipped, delivery: o.delivery });
+  const docNo = keep_ ? intakeFromOrder(db, who, o, stored, at) : null;
+  logOrder(db, who, o, 'orderShipped', { bottles: shipped, delivery: o.delivery, ...(docNo ? { storageDoc: docNo } : {}) });
   autoClose(db, who, o.id);
 }
 

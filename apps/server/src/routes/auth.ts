@@ -49,7 +49,7 @@ function resolveWorkspace(req: Request, slug?: string) {
 
 function licenseSummary(req: Request): Me['license'] {
   const l = req.ctx.licensing;
-  if (!l) return { state: 'active', daysLeft: null, warnings: [], modules: ['inventory', 'portal', 'ai'] };
+  if (!l) return { state: 'active', daysLeft: null, warnings: [], modules: ['inventory', 'portal', 'ai', 'storage'] };
   const s = l.status();
   return {
     state: s.state,

@@ -77,6 +77,7 @@ export const zhTW: Record<keyof typeof import('./i18n.en.ts').en, string> = {
   'hq.mod.inventory': '酒窖',
   'hq.mod.portal': '客戶入口',
   'hq.mod.ai': 'AI 助理',
+  'hq.mod.storage': '寄放',
   'hq.kind': '部署方式',
   'hq.kind.selfhost': '自架',
   'hq.kind.cloud': '雲端',

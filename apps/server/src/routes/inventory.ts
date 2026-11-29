@@ -57,7 +57,7 @@ const WineBody = z.object({
 });
 type WineInput = z.infer<typeof WineBody>;
 
-const DestSchema = z.object({
+export const DestSchema = z.object({
   mode: z.enum(['case', 'newcase', 'loose']).default('loose'),
   rackId: z.number().int().optional(),
   caseNo: z.string().optional(),
@@ -141,7 +141,13 @@ export function mountInventory(api: Api) {
         `SELECT l.id, ce.name cellar, l.code, COUNT(*) n ${J} WHERE b.status = 'in_stock' AND ${sc} GROUP BY l.id ORDER BY n DESC LIMIT 6`,
       )
       .all();
+    // Customer storage 寄放: other people's bottles, shown apart and never in value (SPEC §24).
+    const stored = one(
+      `SELECT COUNT(*) n, COUNT(DISTINCT b.owner_customer_id) customers ${J} WHERE b.status = 'stored' AND ${sc}`,
+    );
     const out = {
+      storedBottles: stored.n,
+      storedCustomers: stored.customers,
       currency: settings(db).currency,
       staleDays: settings(db).staleDays,
       bottles: totals.bottles,
@@ -449,7 +455,7 @@ export function mountInventory(api: Api) {
       const w = wineByNo(db, String(req.params.no));
       const live = db
         .prepare(
-          "SELECT COUNT(*) n FROM bottles WHERE wine_id = ? AND (status IN ('in_stock','reserved','shipped') OR (status = 'out' AND out_reason <> 'mistake') OR status = 'broken')",
+          "SELECT COUNT(*) n FROM bottles WHERE wine_id = ? AND (status IN ('in_stock','reserved','shipped','stored','released') OR (status = 'out' AND out_reason <> 'mistake') OR status = 'broken')",
         )
         .get(w.id) as { n: number };
       if (live.n) throw conflict('wineInUse');

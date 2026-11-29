@@ -57,7 +57,7 @@ export function snapshot(db: DB, p: Permissions) {
     .prepare(
       `SELECT b.bottle_no bottleNo, b.wine_id wineId, c.case_no caseNo, b.rack_id rackId, b.status FROM bottles b
        JOIN racks k ON k.id = b.rack_id JOIN lockers l ON l.id = k.locker_id LEFT JOIN cases c ON c.id = b.case_id
-       WHERE b.status IN ('in_stock', 'reserved') ${scope}`,
+       WHERE b.status IN ('in_stock', 'reserved', 'stored') ${scope}`,
     )
     .all() as { wineId: number }[];
   const wineIds = new Set(bottles.map((b) => b.wineId));

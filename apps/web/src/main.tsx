@@ -1,3 +1,4 @@
+import { CustodyCustomerPage, CustodyPage, PrintCustodyDocPage, PrintStatementPage } from './pages/Custody.tsx';
 import { StrictMode, useEffect, type ReactNode } from 'react';
 import { startOffline } from './offline/store.ts';
 import { PhoneSetup } from './pages/Phone.tsx';
@@ -87,6 +88,22 @@ function App() {
         }
       />
       <Route
+        path="/print/custody/:no"
+        element={
+          <RequireAuth>
+            <PrintCustodyDocPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/print/statement/:no"
+        element={
+          <RequireAuth>
+            <PrintStatementPage />
+          </RequireAuth>
+        }
+      />
+      <Route
         path="/print/labels"
         element={
           <RequireAuth>
@@ -110,6 +127,8 @@ function App() {
         <Route path="cases/:no" element={<CaseDetailPage />} />
         <Route path="bottles/:no" element={<BottleDetailPage />} />
         <Route path="storage" element={<StoragePage />} />
+        <Route path="custody" element={<CustodyPage />} />
+        <Route path="custody/:no" element={<CustodyCustomerPage />} />
         <Route path="move" element={<MovePage />} />
         <Route path="stockout" element={<StockoutPage />} />
         <Route path="prices" element={<PricesPage />} />

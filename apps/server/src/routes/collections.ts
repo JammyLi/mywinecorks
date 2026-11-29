@@ -383,7 +383,7 @@ export function mountCollections(api: Api) {
       if (b.unprinted)
         rows = db
           .prepare(
-            `${SEL} ${J} WHERE b.status = 'in_stock' AND b.label_printed_at IS NULL AND ${sc} ORDER BY b.bottle_no LIMIT 3000`,
+            `${SEL} ${J} WHERE b.status IN ('in_stock','stored') AND b.label_printed_at IS NULL AND ${sc} ORDER BY b.bottle_no LIMIT 3000`,
           )
           .all() as Record<string, unknown>[];
       else if (b.bottleNos?.length)
@@ -398,7 +398,7 @@ export function mountCollections(api: Api) {
       else if (b.caseNos?.length)
         rows = db
           .prepare(
-            `${SEL} ${J} WHERE b.status = 'in_stock' AND c.case_no IN (${b.caseNos.map(() => '?').join(',')}) AND ${sc} ORDER BY c.case_no, b.bottle_no`,
+            `${SEL} ${J} WHERE b.status IN ('in_stock','stored') AND c.case_no IN (${b.caseNos.map(() => '?').join(',')}) AND ${sc} ORDER BY c.case_no, b.bottle_no`,
           )
           .all(...b.caseNos) as Record<string, unknown>[];
       else {
@@ -406,7 +406,7 @@ export function mountCollections(api: Api) {
         rows = ids.length
           ? (db
               .prepare(
-                `${SEL} ${J} WHERE b.status = 'in_stock' AND w.id IN (${ids.join(',')}) AND ${sc} ORDER BY w.winery, w.name, b.bottle_no`,
+                `${SEL} ${J} WHERE b.status IN ('in_stock','stored') AND w.id IN (${ids.join(',')}) AND ${sc} ORDER BY w.winery, w.name, b.bottle_no`,
               )
               .all() as Record<string, unknown>[])
           : [];
@@ -440,7 +440,7 @@ export function mountCollections(api: Api) {
           ? (
               db
                 .prepare(
-                  `SELECT DISTINCT case_id id FROM bottles WHERE status = 'in_stock' AND case_id IS NOT NULL AND wine_id IN (${ids.join(',')})`,
+                  `SELECT DISTINCT case_id id FROM bottles WHERE status IN ('in_stock','stored') AND case_id IS NOT NULL AND wine_id IN (${ids.join(',')})`,
                 )
                 .all() as { id: number }[]
             ).map((r) => r.id)
@@ -456,7 +456,7 @@ export function mountCollections(api: Api) {
           if (!inScope(p, cellarOfRack(db, c.rack_id)!)) return null;
           const bs = db
             .prepare(
-              "SELECT b.bottle_no, w.name, w.vintage FROM bottles b JOIN wines w ON w.id = b.wine_id WHERE b.case_id = ? AND b.status = 'in_stock' ORDER BY b.bottle_no",
+              "SELECT b.bottle_no, w.name, w.vintage FROM bottles b JOIN wines w ON w.id = b.wine_id WHERE b.case_id = ? AND b.status IN ('in_stock','stored') ORDER BY b.bottle_no",
             )
             .all(id) as { bottle_no: string; name: string; vintage: string }[];
           const names = [...new Set(bs.map((x) => x.name))];
@@ -826,13 +826,13 @@ export function createStocktake(
   const expectedCases = db
     .prepare(
       `SELECT c.case_no caseNo, COUNT(b.id) qty, GROUP_CONCAT(DISTINCT w.name) wines FROM cases c JOIN racks k ON k.id = c.rack_id
-         JOIN bottles b ON b.case_id = c.id AND b.status = 'in_stock' JOIN wines w ON w.id = b.wine_id WHERE k.locker_id = ? GROUP BY c.id ORDER BY c.case_no`,
+         JOIN bottles b ON b.case_id = c.id AND b.status IN ('in_stock','stored') JOIN wines w ON w.id = b.wine_id WHERE k.locker_id = ? GROUP BY c.id ORDER BY c.case_no`,
     )
     .all(l.id) as { caseNo: string; qty: number; wines: string }[];
   const expectedLoose = db
     .prepare(
       `SELECT b.bottle_no bottleNo, w.name, w.vintage FROM bottles b JOIN racks k ON k.id = b.rack_id JOIN wines w ON w.id = b.wine_id
-         WHERE k.locker_id = ? AND b.case_id IS NULL AND b.status = 'in_stock' ORDER BY b.bottle_no`,
+         WHERE k.locker_id = ? AND b.case_id IS NULL AND b.status IN ('in_stock','stored') ORDER BY b.bottle_no`,
     )
     .all(l.id) as { bottleNo: string; name: string; vintage: string }[];
   const foundCases = new Set<string>();
@@ -859,7 +859,7 @@ export function createStocktake(
       | { bottle_no: string; rack_id: number; status: string; locker_id: number; case_no: string | null }
       | undefined;
     if (bt) {
-      if (bt.locker_id === l.id && bt.status === 'in_stock') {
+      if (bt.locker_id === l.id && (bt.status === 'in_stock' || bt.status === 'stored')) {
         foundBottles.add(bt.bottle_no);
         if (bt.case_no) foundCases.add(bt.case_no);
       } else
