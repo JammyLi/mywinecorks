@@ -83,3 +83,38 @@ Build: an outbound-only tunnel (Cloudflare Tunnel) from the client's server to
 - Provisioned from HQ (tunnel token per license); stops when the license is locked or revoked.
 - Spec decision log entry needed (extends decision 18; keeps "self-hosted servers only make outbound
   connections").
+
+## B6 — Customer storage 寄放 (asked 29 Nov 2026) — proposal, decisions pending
+
+The client keeps wines that belong to one of their customers in the client's cellar, records when each
+bottle came in and went out, and may charge for storage.
+
+**Ownership.** A bottle gets an owner: the client (as today) or a customer. Customer-owned bottles:
+- are **not** the client's stock — excluded from stock value, cost, profit, available stock, catalogs,
+  the portal offer and orders; they cannot be sold or reserved by mistake;
+- keep everything else: bottle number and label, location, moves, stocktake (counted and shown separately),
+  condition notes and photos at intake, the change log.
+
+**Coming in (寄入).** Two ways:
+1. *Bought here and left with us* — on an order, "keep in storage" instead of shipping: the bottles stay in
+   place, ownership passes to the customer, the order closes as delivered-to-storage.
+2. *Brought in by the customer* — a storage intake: customer, wines (search or AI label read), bottles,
+   condition, declared value, location; labels printed; a signed intake receipt (PDF).
+
+**Going out (取回).** Pick-up or delivery of some or all bottles, from the customer's storage page, a staff
+action or a portal request; scan to pick; a release receipt (PDF); date and staff recorded per bottle.
+A bottle can also go back to the client (customer sells it back) — recorded as a purchase.
+
+**Storage charges.** A charge plan per customer (with a default in Settings): per bottle per month, per case
+per month, per locker/slot per month, or a flat monthly fee; an optional free period (e.g. the first
+12 months free for wines bought here); billing monthly, quarterly or yearly in advance. The app works out
+bottle-days per period and produces a statement (PDF/Excel). Payment stays offline (decision 4): mark
+statements paid or unpaid. Overdue storage can block pick-up until paid (setting).
+
+**Customer portal.** "My stored wines": wine, quantity, in-date, declared value, statements. "Request
+pick-up / delivery". Never: locations, bottle numbers or the client's costs (§9.3 still applies).
+
+**Reports.** Stored bottles by customer, space used per locker, storage income, statements due, aging.
+
+**Permissions.** New module "Storage": view, intake/release, charges (with the data-visibility rules).
+Every action is in the change log. Spec: new section and a decisions-log entry before building.
