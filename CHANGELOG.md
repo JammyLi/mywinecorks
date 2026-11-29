@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.0-beta.2 — Customer storage 寄放, manuals (2026-11-29)
+- **Customer storage 寄放** (new module, spec §24): keep wine that belongs to your customers.
+  - Bottles can belong to a customer. They keep their own numbers, labels, locations, moves and
+    stocktake, but are never your stock: they stay out of value, cost, profit, catalogs and orders.
+  - **Store wine** a customer brings in, with condition, declared value and a signed storage receipt.
+  - **Keep in storage** on an order: the sale is recorded and the bottles stay with you.
+  - **Return wine** by quantity or scan: pick-up, delivery, or bought back by the shop (back into
+    stock with a cost). Each return prints a return receipt.
+  - **Charges** per bottle, per case, per locker/slot or a flat fee, with free months.
+  - Monthly, quarterly or yearly **statements**, marked paid or void.
+  - Optionally block pick-up while statements are unpaid.
+  - **Customer portal:** "My stored wines", statements, and pick-up/delivery requests that staff
+    fulfil or decline. Customers never see locations or bottle numbers.
+  - New permissions: View, Manage, Charges and statements. New license module in HQ.
+- **Manuals:**
+  - HQ staff manual (HQ › Manual).
+  - Customer guide in the portal (Help).
+  - New client manual chapter on customer storage.
+- **Development fixes:** HQ and the portal no longer restart in a loop or show a blank page under Vite.
+
 ## 1.0.0-beta.1 — M10 Hardening (2026-11-26)
 - **Security review** (`docs/SECURITY-REVIEW.md`): cross-site request guard, Content-Security-Policy
   on every app, sign-in limits per network address, photo files checked byte by byte, clean errors

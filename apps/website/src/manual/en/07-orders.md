@@ -12,7 +12,7 @@ summary: From a request to a shipped order, payments and documents.
 2. **Prices** fill in from this customer's last price, their catalog, or your suggested price. The ✦ button suggests a price (AI) based on the market price and this customer's history.
 3. **Confirm** — the exact bottles are held for this order. Your role may have a limit on order value or discounts.
 4. **Pick** — on the phone, scan each bottle. A wrong bottle is refused.
-5. **Ship** — mark shipped (or picked up). The bottles leave stock.
+5. **Ship** — mark shipped (or picked up). The bottles leave stock. With delivery **Keep in storage** the sale is recorded but the bottles stay with you, now owned by the customer (see *Customer storage*).
 6. **Payments** — record what was paid and how; the order and the customer show what is still open.
 
 Print the **customer copy** or save it as PDF to send (in the customer's language). It never shows cost, locations or bottle numbers.

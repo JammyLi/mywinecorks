@@ -84,7 +84,7 @@ Build: an outbound-only tunnel (Cloudflare Tunnel) from the client's server to
 - Spec decision log entry needed (extends decision 18; keeps "self-hosted servers only make outbound
   connections").
 
-## B6 — Customer storage 寄放 (asked 29 Nov 2026) — decided, spec §24 / decision 30
+## B6 — Customer storage 寄放 (asked 29 Nov 2026) — built in 1.0.0-beta.2 (spec §24 / decision 30)
 
 The client keeps wines that belong to one of their customers in the client's cellar, records when each
 bottle came in and went out, and may charge for storage.

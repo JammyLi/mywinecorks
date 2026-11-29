@@ -21,6 +21,10 @@ purchase, a decision, a test on real hardware). Tick items off here when done.
 - [ ] **Finish the customer portal test** (started 27 Nov: portal on, customer J6212 invited, catalog
       made). Next: on your phone, sign in as the customer, browse, send a request, and check it arrives
       as a draft order in Orders.
+- [ ] **Try 寄放 (customer storage)** on your Mac: in HQ, issue a new license key with the **寄放**
+      module ticked (your current key does not have it) and activate it under 設定 › 授權. Then store a
+      few bottles for a test customer, set a charge, make a statement, and request a pick-up from the
+      portal as that customer.
 - [ ] **Read the three manuals** and tell me what is unclear: HQ › 使用手冊, the website `/manual/`,
       and the portal's 使用說明 (`/my-cellar/help`).
 - [ ] **Backup to a file / folder and restore from it:** development item B1 in `docs/BACKLOG.md`.

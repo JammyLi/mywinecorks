@@ -8,7 +8,7 @@ On the client page press **New subscription**:
 
 - **Plan** — the plan name, e.g. *Cellar*, *Merchant*.
 - **Hosting** — *Self-hosted* (their own PC, Mac or NAS) or *Cloud* (our server).
-- **Modules** — **Cellar** (always), **Customer portal**, **AI assistant**.
+- **Modules** — **Cellar** (always), **Customer portal**, **AI assistant**, **Customer storage** (寄放: wine the client keeps for its customers; for merchant plans).
 - **Limits** — bottles, orders per month and users. Blank = no limit.
 - **Billing** (year or month), **Price**, **Currency**, **Starts** and **Renews** dates.
 

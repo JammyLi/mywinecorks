@@ -1,5 +1,5 @@
 /** The app version (package builds stamp the same number into their file names). */
-export const APP_VERSION = '1.0.0-beta.1';
+export const APP_VERSION = '1.0.0-beta.2';
 
 declare const __MWC_RELEASE__: boolean | undefined;
 /**
