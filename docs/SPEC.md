@@ -459,6 +459,7 @@ One-click import of a MyWines database (`mywines.db` + `photos/`):
 | 27 | AI suggestions without AI (M8): drinking-window status (entering / in window / past / too young / unknown), stale market prices, other vintages when an order line is short, and "often bought with" are worked out on the server from the client's own data — no AI call, no AI cost | 2026-11-26 |
 | 28 | Website (M9): a static site (`apps/website`, Astro) in Traditional Chinese at `/` and English at `/en/`, with no cookies, analytics or trackers. Pages: home, features, pricing (plans described — Collector, Merchant, Merchant + Portal, AI as an add-on — "contact us for pricing"), demo / trial / contact request, FAQ, about, contact, client account, terms, privacy, software licence agreement. Requests become HQ leads (new → contacted → client created / closed) with a confirmation email to the requester and a notice to HQ; spam is stopped by a hidden field and a per-IP limit. Client account: sign in with a one-time email link (30 minutes) for anyone whose email is a client's or a cloud workspace Owner's (the answer never shows whether an email is known); the session lasts 12 hours in that browser tab; it lists active licences, the licence file and the newest installer per kind (published from HQ), each download through a one-time 2-minute link, all logged. The app, portals, HQ and the AI gateway send `noindex` | 2026-11-26 |
 | 29 | Hardening (M10): changes must come from the app's own origin with a JSON or raw body (CSRF guard); CSP on every app; per-address sign-in limits; photo bytes must match their type. Self-hosted backups: daily (kept 7), before updates and restores, manual; an optional second copy to another folder (NAS / USB / share) that also mirrors photos, with its status shown to the Owner. Restore is Owner-only, self-hosted, from Settings › Updates & backups (typed word + password), takes a safety backup first, and never lowers the wine / bottle / case / order counters, so printed labels stay unique. Cloud: Litestream pinned to a version verified by the monthly restore drill. Versions follow semver including pre-releases (1.0.0-beta.N) for updates | 2026-11-26 |
+| 30 | Customer storage 寄放 (§24, proposed 29 Nov): bottles can be owned by one of the client's customers; such bottles are not the client's stock (no value, cost, profit, catalog, portal offer or orders). Intake both from an order ("keep in storage") and from wines the customer brings. Charges: per bottle, per case, per locker/slot or flat monthly, chosen per customer, with a free period the client sets. Customers see their stored wines and statements in the portal and request pick-up or delivery there (no locations or bottle numbers). Payment offline (decision 4) | 2026-11-29 |
 
 ## 19. Open questions
 1. Market-price data: stay with manual + price helper, or budget for a licensed feed?
@@ -567,3 +568,20 @@ Dimensions agreed:
 4. Deployment — cloud or self-hosted (open question 3).
 
 The license key (§20.2) already carries these limits so Release 1 works with manually set plans.
+
+
+## 24. Customer storage 寄放 **[New — proposed, not yet built]**
+
+The client keeps wines that belong to its customers. Details: `docs/BACKLOG.md` B6. Decisions 29 Nov 2026:
+- **Ownership** per bottle: the client or a customer. Customer-owned bottles are never the client's stock:
+  excluded from value, cost, profit, available stock, catalogs, the portal offer and orders.
+- **Intake** both ways: "keep in storage" on an order (ownership passes to the customer, bottles stay in
+  place), and a storage intake for wines the customer brings (condition, photos, declared value, labels,
+  intake receipt).
+- **Release**: pick-up or delivery, partial or full, scan to pick, release receipt; date and staff per bottle.
+- **Charges**: per bottle per month, per case per month, per locker/slot per month, or flat monthly — any of
+  them, chosen per customer with a default in Settings; a free period the client sets (e.g. for wines bought
+  here); statements per period from bottle-days; paid/unpaid recorded (payment offline).
+- **Portal**: "My stored wines" (wine, quantity, in-date, declared value), statements, request pick-up or
+  delivery. Never locations, bottle numbers or the client's costs (§9.3).
+- **Permissions**: module "Storage" (view, intake/release, charges); all actions in the change log.
