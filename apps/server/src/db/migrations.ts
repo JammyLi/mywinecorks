@@ -640,4 +640,24 @@ ALTER TABLE lots ADD COLUMN po_no TEXT;
 CREATE INDEX lots_po ON lots(po_no);
 `,
   },
+  {
+    id: 12,
+    name: 'price_lookups',
+    sql: `
+-- 查價助手 (MyWines price helper): each Wine-Searcher page opened, to keep within the hourly and daily
+-- limits and the random wait between lookups. The price itself goes to price_history.
+CREATE TABLE price_lookups (
+  id INTEGER PRIMARY KEY,
+  wine_id INTEGER NOT NULL REFERENCES wines(id) ON DELETE CASCADE,
+  user_id INTEGER,                        -- who opened it (no FK: clearing users keeps the history)
+  url TEXT NOT NULL,
+  result TEXT,                            -- NULL (open) / saved / skipped
+  day TEXT NOT NULL,                      -- the workspace's local date, for the daily limit
+  ts TEXT NOT NULL,                       -- ISO UTC
+  next_at TEXT NOT NULL                   -- ISO UTC: the next lookup may open after this
+);
+CREATE INDEX price_lookups_ts ON price_lookups(ts);
+CREATE INDEX price_lookups_wine ON price_lookups(wine_id);
+`,
+  },
 ];

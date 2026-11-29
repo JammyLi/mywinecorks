@@ -550,6 +550,11 @@ export function PricesPage() {
           {t('pr.onlyStale')}
         </label>
         {can('prices', 'edit') && (
+          <Link className="btn" to="/prices/helper">
+            {t('pw.btn')}
+          </Link>
+        )}
+        {can('prices', 'edit') && (
           <button className="btn primary" disabled={!entries.length} onClick={save}>
             {t('pr.saveAll', { n: entries.length })}
           </button>

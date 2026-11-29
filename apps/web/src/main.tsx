@@ -41,6 +41,7 @@ import { ListDetailPage, ListsPage } from './pages/Lists.tsx';
 import { LabelsPage, PrintLabelsPage } from './pages/Labels.tsx';
 import { StocktakeReportPage, StocktakesPage } from './pages/Stocktakes.tsx';
 import { Search } from './pages/Search.tsx';
+import { PriceHelperPage, PriceLookupSettings, PriceReturnPage } from './pages/PriceHelper.tsx';
 import { BottleDetailPage, CaseDetailPage, WineDetailPage, WineFormPage } from './pages/Wine.tsx';
 import {
   MerchantsSettings,
@@ -79,6 +80,7 @@ function App() {
       <Route path="/forgot" element={<Forgot />} />
       <Route path="/enroll" element={<Enroll />} />
       <Route path="/phone" element={<PhoneSetup />} />
+      <Route path="/price/return" element={<PriceReturnPage />} />
       <Route
         path="/print/order/:no"
         element={
@@ -132,6 +134,7 @@ function App() {
         <Route path="move" element={<MovePage />} />
         <Route path="stockout" element={<StockoutPage />} />
         <Route path="prices" element={<PricesPage />} />
+        <Route path="prices/helper" element={<PriceHelperPage />} />
         <Route path="import" element={<ImportPage />} />
         <Route path="lists" element={<ListsPage />} />
         <Route path="lists/:id" element={<ListDetailPage />} />
@@ -152,6 +155,7 @@ function App() {
           <Route path="updates" element={<UpdatesPage />} />
           <Route path="portal" element={<PortalSettings />} />
           <Route path="ai" element={<AiSettingsPage />} />
+          <Route path="prices" element={<PriceLookupSettings />} />
         </Route>
         <Route path="more" element={<More />} />
         <Route path="ask" element={<AskPage />} />

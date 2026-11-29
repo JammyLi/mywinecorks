@@ -29,6 +29,7 @@ export function SettingsLayout() {
     isOwner && { to: 'updates', label: t('set.updates') },
     can('settings', 'view') && { to: 'portal', label: t('set.portal') },
     can('settings', 'view') && { to: 'ai', label: t('set.ai') },
+    (can('settings', 'view') || can('prices', 'edit')) && { to: 'prices', label: t('set.priceLookup') },
   ].filter(Boolean) as { to: string; label: string }[];
   return (
     <div className="page">

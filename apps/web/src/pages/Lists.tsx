@@ -134,6 +134,11 @@ export function ListDetailPage() {
               {t('ord.newFromList')}
             </button>
           )}
+          {can('prices', 'edit') && (
+            <Link className="btn" to={`/prices/helper?list=${l.id}`}>
+              {t('pw.btn')}
+            </Link>
+          )}
           {can('labels', 'print') && (
             <button
               className="btn"

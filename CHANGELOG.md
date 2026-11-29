@@ -27,6 +27,15 @@
   - Cases holding several wines are kept as one case.
   - Market prices given as text, or per 750 ml for other sizes, go into the note.
   - The 寄放 tab imports stored bottles and adds new customers.
+- **查價助手 Price helper is back** (from MyWines): Market prices and lists have a Price helper button.
+  - Opens Wine-Searcher for each wine (winery + name + vintage, or the wine's own address) in one
+    reused tab, in your own browser and Wine-Searcher sign-in; nothing is scraped.
+  - The 查價助手 bookmark (Settings › Price lookup) reads the price on that page and sends it back
+    with the address; the price is saved with source and address, and ±20% changes are asked again.
+  - Random wait between wines and hourly/daily limits, enforced by the server; all in Settings ›
+    Price lookup with the site, search address and "needs updating after" days. MyWines settings carry over.
+- **Clear data › Inventory** now also removes orders and 寄放 records that point at the wines
+  (it failed once an order existed). Customers and cellars stay.
 - **Manuals:**
   - HQ staff manual (HQ › Manual).
   - Customer guide in the portal (Help).
