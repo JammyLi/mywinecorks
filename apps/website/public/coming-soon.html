@@ -103,13 +103,7 @@
   /* sign-up */
   .join { text-align: center; background: radial-gradient(ellipse at 50% 0%, rgba(94, 26, 36, .7), transparent 70%); }
   .join .sub { margin-left: auto; margin-right: auto; }
-  form { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; max-width: 560px; margin: 0 auto; }
-  input[type="email"] { flex: 1 1 260px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); color: var(--paper);
     border-radius: 999px; padding: 12px 20px; font: 15px var(--body); }
-  input[type="email"]::placeholder { color: rgba(243, 242, 242, .45); }
-  input[type="email"]:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
-  .thanks { display: none; color: var(--gold-lt); margin-top: 16px; }
-  .thanks .why { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
 
   footer { border-top: 1px solid var(--line); padding: 30px 0 44px; color: var(--muted); font-size: 13.5px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
@@ -278,13 +272,10 @@
     <div class="wrap">
       <p class="kicker"><span data-l="zh">搶先體驗</span><span data-l="en">Early access</span></p>
       <h2><span data-l="zh">上線時第一個通知您</span><span data-l="en">Be the first to know</span></h2>
-      <p class="sub"><span data-l="zh">我們正與台灣的第一批藏酒人一起測試。留下 email，開放時我們會通知您。</span><span data-l="en">We’re testing with our first collectors in Taiwan. Leave your email and we’ll let you know when it opens.</span></p>
-      <form id="signup">
-        <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px" />
-        <input type="email" name="email" required autocomplete="email" placeholder="you@example.com" aria-label="Email" />
-        <button class="btn primary" type="submit"><span data-l="zh">通知我</span><span data-l="en">Notify me</span></button>
-      </form>
-      <p class="thanks" id="thanks" role="status" aria-live="polite"></p>
+      <!-- Sign-ups: a Google Form owned by Getfocus. Put its link in the button below (href). -->
+      <p class="sub"><span data-l="zh">我們正與台灣的第一批藏酒人一起測試。留下聯絡方式，開放時我們會通知您。</span><span data-l="en">We’re testing with our first collectors in Taiwan. Leave your details and we’ll let you know when it opens.</span></p>
+      <a class="btn primary" id="signup" href="https://forms.gle/REPLACE_WITH_YOUR_FORM_LINK" target="_blank" rel="noopener" style="font-size:16px;padding:14px 28px"><span data-l="zh">填寫上線通知登記</span><span data-l="en">Sign up for launch news</span></a>
+      <p class="note"><span data-l="zh">會開啟一份簡短的 Google 表單。</span><span data-l="en">Opens a short Google Form.</span></p>
     </div>
   </section>
 </main>
@@ -298,8 +289,6 @@
 </footer>
 
 <script>
-  // Where sign-ups go.
-  const CONTACT_EMAIL = 'info@getfocus.com';
 
   const root = document.documentElement;
   function setLang(l) {
@@ -314,64 +303,6 @@
 
   document.getElementById('yr').textContent = new Date().getFullYear();
 
-  // Sign-ups are sent by FormSubmit (formsubmit.co) to CONTACT_EMAIL; no server needed.
-  // The very first sign-up makes FormSubmit email CONTACT_EMAIL an "Activate" link: click it once.
-  const form = document.getElementById('signup');
-  const msg = document.getElementById('thanks');
-  const say = (zh, en, ok) => {
-    msg.innerHTML = '';
-    const s = document.createElement('span');
-    s.textContent = root.lang === 'zh-TW' ? zh : en;
-    msg.appendChild(s);
-    msg.style.color = ok ? '' : '#e8a3a3';
-    msg.style.display = 'block';
-  };
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const email = form.email.value.trim();
-    const btn = form.querySelector('button');
-    btn.disabled = true;
-    say('傳送中…', 'Sending…', true);
-    try {
-      const r = await fetch('https://formsubmit.co/ajax/' + CONTACT_EMAIL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          email,
-          language: root.lang,
-          _subject: 'MyWineCorks 上線通知登記 / launch sign-up: ' + email,
-          _template: 'table',
-          _captcha: 'false',
-          _honey: form._honey.value,
-        }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok || String(d.success) !== 'true') throw new Error(d.message || r.status);
-      form.reset();
-      say('謝謝！已收到您的登記，上線時會通知您。', 'Thank you! You’re on the list — we’ll let you know when it opens.', true);
-    } catch (err) {
-      const why = String((err && err.message) || '');
-      if (/activat/i.test(why)) {
-        // First use: FormSubmit has emailed CONTACT_EMAIL an activation link.
-        say('表單尚未啟用：請到 ' + CONTACT_EMAIL + ' 收信，按「Activate」後再試一次。',
-            'The form isn’t activated yet: open the email FormSubmit sent to ' + CONTACT_EMAIL + ', press “Activate”, then try again.', false);
-      } else if (location.protocol === 'file:' || location.origin === 'null') {
-        say('這個頁面需要放在網站上才能送出（直接開啟檔案時無法送出）。',
-            'The form only works when the page is on a website, not when the file is opened directly.', false);
-      } else {
-        say('抱歉，暫時無法送出。請直接寄信到 ' + CONTACT_EMAIL + '。',
-            'Sorry, that didn’t go through. Please email ' + CONTACT_EMAIL + ' instead.', false);
-      }
-      if (why) {
-        const d = document.createElement('div');
-        d.className = 'why';
-        d.textContent = why;
-        msg.appendChild(d);
-      }
-    } finally {
-      btn.disabled = false;
-    }
-  });
 </script>
 </body>
 </html>
