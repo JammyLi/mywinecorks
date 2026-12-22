@@ -279,10 +279,11 @@
       <h2><span data-l="zh">上線時第一個通知您</span><span data-l="en">Be the first to know</span></h2>
       <p class="sub"><span data-l="zh">我們正與台灣的第一批藏酒人一起測試。留下 email，開放時我們會通知您。</span><span data-l="en">We’re testing with our first collectors in Taiwan. Leave your email and we’ll let you know when it opens.</span></p>
       <form id="signup">
+        <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px" />
         <input type="email" name="email" required autocomplete="email" placeholder="you@example.com" aria-label="Email" />
         <button class="btn primary" type="submit"><span data-l="zh">通知我</span><span data-l="en">Notify me</span></button>
       </form>
-      <p class="thanks" id="thanks"><span data-l="zh">謝謝！請在開啟的郵件中按「傳送」完成登記。</span><span data-l="en">Thank you! Press “Send” in the email that opened to finish.</span></p>
+      <p class="thanks" id="thanks" role="status" aria-live="polite"></p>
     </div>
   </section>
 </main>
@@ -296,7 +297,7 @@
 </footer>
 
 <script>
-  // Where sign-ups go. Until the site has its own form service, the form opens an email to this address.
+  // Where sign-ups go.
   const CONTACT_EMAIL = 'info@getfocus.com';
 
   const root = document.documentElement;
@@ -312,14 +313,47 @@
 
   document.getElementById('yr').textContent = new Date().getFullYear();
 
-  document.getElementById('signup').addEventListener('submit', (e) => {
+  // Sign-ups are sent by FormSubmit (formsubmit.co) to CONTACT_EMAIL; no server needed.
+  // The very first sign-up makes FormSubmit email CONTACT_EMAIL an "Activate" link: click it once.
+  const form = document.getElementById('signup');
+  const msg = document.getElementById('thanks');
+  const say = (zh, en, ok) => {
+    msg.innerHTML = '';
+    const s = document.createElement('span');
+    s.textContent = root.lang === 'zh-TW' ? zh : en;
+    msg.appendChild(s);
+    msg.style.color = ok ? '' : '#e8a3a3';
+    msg.style.display = 'block';
+  };
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const email = e.target.email.value.trim();
-    const zh = root.lang === 'zh-TW';
-    const subject = zh ? 'MyWineCorks 上線通知' : 'MyWineCorks launch notice';
-    const body = (zh ? '請在 MyWineCorks 上線時通知我：' : 'Please let me know when MyWineCorks launches: ') + email;
-    location.href = 'mailto:' + CONTACT_EMAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-    document.getElementById('thanks').style.display = 'block';
+    const email = form.email.value.trim();
+    const btn = form.querySelector('button');
+    btn.disabled = true;
+    say('傳送中…', 'Sending…', true);
+    try {
+      const r = await fetch('https://formsubmit.co/ajax/' + CONTACT_EMAIL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          email,
+          language: root.lang,
+          _subject: 'MyWineCorks 上線通知登記 / launch sign-up: ' + email,
+          _template: 'table',
+          _captcha: 'false',
+          _honey: form._honey.value,
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || String(d.success) !== 'true') throw new Error(d.message || r.status);
+      form.reset();
+      say('謝謝！已收到您的登記，上線時會通知您。', 'Thank you! You’re on the list — we’ll let you know when it opens.', true);
+    } catch (err) {
+      say('抱歉，暫時無法送出。請直接寄信到 ' + CONTACT_EMAIL + '。',
+          'Sorry, that didn’t go through. Please email ' + CONTACT_EMAIL + ' instead.', false);
+    } finally {
+      btn.disabled = false;
+    }
   });
 </script>
 </body>
