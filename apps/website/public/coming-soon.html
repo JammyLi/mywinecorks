@@ -109,6 +109,7 @@
   input[type="email"]::placeholder { color: rgba(243, 242, 242, .45); }
   input[type="email"]:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
   .thanks { display: none; color: var(--gold-lt); margin-top: 16px; }
+  .thanks .why { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
 
   footer { border-top: 1px solid var(--line); padding: 30px 0 44px; color: var(--muted); font-size: 13.5px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
@@ -349,8 +350,24 @@
       form.reset();
       say('謝謝！已收到您的登記，上線時會通知您。', 'Thank you! You’re on the list — we’ll let you know when it opens.', true);
     } catch (err) {
-      say('抱歉，暫時無法送出。請直接寄信到 ' + CONTACT_EMAIL + '。',
-          'Sorry, that didn’t go through. Please email ' + CONTACT_EMAIL + ' instead.', false);
+      const why = String((err && err.message) || '');
+      if (/activat/i.test(why)) {
+        // First use: FormSubmit has emailed CONTACT_EMAIL an activation link.
+        say('表單尚未啟用：請到 ' + CONTACT_EMAIL + ' 收信，按「Activate」後再試一次。',
+            'The form isn’t activated yet: open the email FormSubmit sent to ' + CONTACT_EMAIL + ', press “Activate”, then try again.', false);
+      } else if (location.protocol === 'file:' || location.origin === 'null') {
+        say('這個頁面需要放在網站上才能送出（直接開啟檔案時無法送出）。',
+            'The form only works when the page is on a website, not when the file is opened directly.', false);
+      } else {
+        say('抱歉，暫時無法送出。請直接寄信到 ' + CONTACT_EMAIL + '。',
+            'Sorry, that didn’t go through. Please email ' + CONTACT_EMAIL + ' instead.', false);
+      }
+      if (why) {
+        const d = document.createElement('div');
+        d.className = 'why';
+        d.textContent = why;
+        msg.appendChild(d);
+      }
     } finally {
       btn.disabled = false;
     }
