@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MyWineCorks — 即將推出 · Coming soon</title>
+<meta name="description" content="MyWineCorks：為藏酒人打造的 AI 酒窖管理與私人銷售網頁應用，即將推出。AI cellar inventory and private sales for wine collectors — coming soon." />
+<meta property="og:title" content="MyWineCorks — Coming soon" />
+<meta property="og:description" content="AI cellar inventory and private sales for wine collectors." />
+<meta name="theme-color" content="#1b1a18" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Lora:wght@400;500&family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --burgundy: #5e1a24; --burgundy-2: #7a2632; --gold: #b68235; --gold-lt: #d4a560;
+    --cork: #e6d2ac; --ink: #201f1d; --paper: #f3f2f2; --night: #1b1a18; --night-2: #24221f;
+    --line: rgba(230, 210, 172, .14); --muted: rgba(243, 242, 242, .66);
+    --serif: 'Cormorant Garamond', 'Noto Serif TC', serif;
+    --body: 'Lora', 'Noto Sans TC', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--night); color: var(--paper); font-family: var(--body); line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  a { color: var(--gold-lt); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  [data-l] { display: none; }
+  html[lang="zh-TW"] [data-l="zh"], html[lang="en"] [data-l="en"] { display: revert; }
+
+  /* header */
+  header { position: sticky; top: 0; z-index: 5; background: rgba(27, 26, 24, .86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; gap: 12px; height: 68px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--paper); }
+  .word { font-family: var(--serif); font-size: 26px; font-weight: 600; letter-spacing: .2px; }
+  .word i { color: var(--gold-lt); font-weight: 500; }
+  .sp { flex: 1; }
+  .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .lang button { background: none; border: 0; color: var(--muted); padding: 6px 13px; font: 500 13px var(--body); cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--burgundy); color: var(--paper); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 12px 22px; font: 500 15px var(--body); text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: transform .15s, background .15s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: var(--gold); color: var(--night); }
+  .btn.primary:hover { background: var(--gold-lt); }
+  .btn.ghost { border-color: var(--line); color: var(--paper); }
+  header .btn { padding: 8px 16px; font-size: 14px; }
+
+  /* hero */
+  .hero { position: relative; overflow: hidden; padding: 88px 0 96px; }
+  .hero::before { content: ''; position: absolute; inset: -20% -10% auto auto; width: 720px; height: 720px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(94, 26, 36, .75), rgba(94, 26, 36, 0)); pointer-events: none; }
+  .hero .wrap { position: relative; display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; }
+  .badge { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(212, 165, 96, .45); color: var(--gold-lt);
+    border-radius: 999px; padding: 5px 14px; font-size: 13px; letter-spacing: .6px; text-transform: uppercase; }
+  .badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--gold-lt); animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(40px, 5.6vw, 66px); line-height: 1.08; margin: 22px 0 18px; letter-spacing: -.3px; }
+  h1 em { color: var(--gold-lt); font-style: italic; font-weight: 500; }
+  html[lang="zh-TW"] h1 { line-height: 1.25; letter-spacing: 1px; }
+  .lead { font-size: 18px; color: var(--muted); max-width: 34em; margin: 0 0 30px; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+  .note { margin-top: 18px; font-size: 13px; color: var(--muted); }
+
+  /* app mockup */
+  .mock { background: var(--paper); color: var(--ink); border-radius: 18px; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .06);
+    overflow: hidden; transform: rotate(1.2deg); font-size: 13px; }
+  .mock .bar { background: var(--burgundy); color: var(--cork); padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+  .mock .bar b { font-family: var(--serif); font-size: 18px; font-weight: 600; color: var(--paper); }
+  .mock .bar > span { margin-left: auto; font-size: 12px; opacity: .85; }
+  .mock .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #e2ded8; }
+  .mock .stat { background: #fff; padding: 12px 14px; }
+  .mock .stat small { color: #7b746b; display: block; font-size: 11px; }
+  .mock .stat strong { font-family: var(--serif); font-size: 22px; }
+  .mock .row { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; padding: 11px 16px; border-top: 1px solid #ebe7e1; }
+  .mock .row .n { font-weight: 500; }
+  .mock .row .s { color: #7b746b; font-size: 11.5px; }
+  .mock .row .q { font-variant-numeric: tabular-nums; color: #4a463f; }
+  .mock .row .p { font-variant-numeric: tabular-nums; font-weight: 500; text-align: right; min-width: 82px; }
+  .mock .tag { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 99px; background: #f2e6cf; color: #7a5a22; margin-left: 6px; }
+  .mock .ai { margin: 12px 16px 16px; background: #f7f1e6; border: 1px solid #ead9b8; border-radius: 12px; padding: 10px 12px; }
+  .mock .ai b { color: var(--burgundy); }
+
+  /* sections */
+  section { padding: 84px 0; border-top: 1px solid var(--line); }
+  .kicker { color: var(--gold-lt); font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; margin: 0 0 10px; }
+  h2 { font-family: var(--serif); font-weight: 600; font-size: clamp(30px, 3.6vw, 42px); line-height: 1.15; margin: 0 0 14px; }
+  .sub { color: var(--muted); max-width: 40em; margin: 0 0 44px; font-size: 17px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--night-2); border: 1px solid var(--line); border-radius: 16px; padding: 26px 24px; }
+  .card .ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(94, 26, 36, .6); color: var(--gold-lt); margin-bottom: 16px; }
+  .card h3 { font-family: var(--serif); font-size: 23px; font-weight: 600; margin: 0 0 8px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .who { padding: 30px 28px; }
+  .who h3 { margin-bottom: 12px; }
+  .who ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
+  .who li { margin: 6px 0; }
+  .who.sell { background: linear-gradient(160deg, rgba(94, 26, 36, .55), var(--night-2) 70%); border-color: rgba(212, 165, 96, .3); }
+  .trust { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .trust div { border-left: 2px solid var(--gold); padding: 2px 0 2px 16px; }
+  .trust b { display: block; font-family: var(--serif); font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .trust > div > span { color: var(--muted); font-size: 14.5px; }
+
+  /* sign-up */
+  .join { text-align: center; background: radial-gradient(ellipse at 50% 0%, rgba(94, 26, 36, .7), transparent 70%); }
+  .join .sub { margin-left: auto; margin-right: auto; }
+  form { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; max-width: 560px; margin: 0 auto; }
+  input[type="email"] { flex: 1 1 260px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); color: var(--paper);
+    border-radius: 999px; padding: 12px 20px; font: 15px var(--body); }
+  input[type="email"]::placeholder { color: rgba(243, 242, 242, .45); }
+  input[type="email"]:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .thanks { display: none; color: var(--gold-lt); margin-top: 16px; }
+
+  footer { border-top: 1px solid var(--line); padding: 30px 0 44px; color: var(--muted); font-size: 13.5px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+  @media (max-width: 900px) {
+    .hero { padding: 56px 0 64px; }
+    .hero .wrap, .split { grid-template-columns: 1fr; }
+    .mock { transform: none; max-width: 520px; }
+    .grid { grid-template-columns: 1fr 1fr; }
+    .trust { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 600px) {
+    .grid, .trust { grid-template-columns: 1fr; }
+    header .btn { display: none; }
+    section { padding: 64px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .badge::before { animation: none; } html { scroll-behavior: auto; } .btn:hover { transform: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="MyWineCorks">
+      <svg width="34" height="34" viewBox="0 0 170 170" aria-hidden="true"><g transform="translate(85,85) rotate(45) translate(-35,-88)"><path d="M30,34 L30,57 C30,67 16,71 16,85 L16,160 Q16,164 20,164 L50,164 Q54,164 54,160 L54,85 C54,71 40,67 40,57 L40,34 Z" fill="#5e1a24" stroke="#d4a560" stroke-width="6" stroke-linejoin="round"/><rect x="28.5" y="30" width="13" height="5" rx="1" fill="#5e1a24" stroke="#d4a560" stroke-width="6"/><rect x="31" y="10" width="8" height="20" rx="1.5" fill="#e6d2ac" stroke="#d4a560" stroke-width="6"/><rect x="16" y="104" width="38" height="30" fill="#e6e0d6" stroke="#d4a560" stroke-width="4"/></g></svg>
+      <span class="word"><i>My Wine</i>Corks</span>
+    </a>
+    <span class="sp"></span>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-set="zh-TW">中文</button>
+      <button type="button" data-set="en">EN</button>
+    </div>
+    <a class="btn primary" href="#join"><span data-l="zh">搶先通知我</span><span data-l="en">Get early access</span></a>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <span class="badge"><span data-l="zh">即將推出</span><span data-l="en">Coming soon</span></span>
+        <h1>
+          <span data-l="zh">每一瓶酒，<br /><em>都清清楚楚。</em></span>
+          <span data-l="en">Every bottle,<br /><em>accounted for.</em></span>
+        </h1>
+        <p class="lead">
+          <span data-l="zh">MyWineCorks 是為藏酒人打造的網頁應用：建立家中酒窖庫存、掌握市場行情、用 AI 查詢收藏，並在需要時把酒私下賣給您的客人。</span>
+          <span data-l="en">MyWineCorks is an upcoming web app for wine collectors: build your home cellar inventory, keep up with market prices, ask AI about your collection — and sell privately to your own customers when you want to.</span>
+        </p>
+        <div class="ctas">
+          <a class="btn primary" href="#join"><span data-l="zh">上線時通知我</span><span data-l="en">Notify me at launch</span></a>
+          <a class="btn ghost" href="#features"><span data-l="zh">看看能做什麼</span><span data-l="en">See what it does</span></a>
+        </div>
+        <p class="note">
+          <span data-l="zh">首波推出：台灣與美國 · 電腦、平板、手機都能用</span>
+          <span data-l="en">Launching first in Taiwan and the US · works on computer, tablet and phone</span>
+        </p>
+      </div>
+
+      <div class="mock" aria-hidden="true">
+        <div class="bar">
+          <b><span data-l="zh">我的酒窖</span><span data-l="en">My cellar</span></b>
+          <span><span data-l="zh">示意畫面</span><span data-l="en">Preview</span></span>
+        </div>
+        <div class="stats">
+          <div class="stat"><small><span data-l="zh">在庫瓶數</span><span data-l="en">Bottles</span></small><strong>1,248</strong></div>
+          <div class="stat"><small><span data-l="zh">酒款</span><span data-l="en">Wines</span></small><strong>312</strong></div>
+          <div class="stat"><small><span data-l="zh">市場價值</span><span data-l="en">Market value</span></small><strong data-l="zh">NT$ 8.6M</strong><strong data-l="en">$268k</strong></div>
+        </div>
+        <div class="row"><div><div class="n">Château Margaux 2010</div><div class="s"><span data-l="zh">酒櫃 B7 · 第 3 層</span><span data-l="en">Cabinet B7 · Rack 3</span></div></div><div class="q">6</div><div class="p" data-l="zh">NT$ 42,800</div><div class="p" data-l="en">$1,340</div></div>
+        <div class="row"><div><div class="n">Krug Grande Cuvée NV <span class="tag"><span data-l="zh">已上架</span><span data-l="en">Offered</span></span></div><div class="s"><span data-l="zh">酒櫃 C5 · 整箱</span><span data-l="en">Cabinet C5 · Full case</span></div></div><div class="q">12</div><div class="p" data-l="zh">NT$ 7,900</div><div class="p" data-l="en">$245</div></div>
+        <div class="row"><div><div class="n">Penfolds Grange 2016</div><div class="s"><span data-l="zh">酒櫃 B8 · 第 1 層</span><span data-l="en">Cabinet B8 · Rack 1</span></div></div><div class="q">3</div><div class="p" data-l="zh">NT$ 28,500</div><div class="p" data-l="en">$890</div></div>
+        <div class="ai">
+          <b>AI</b>
+          <span data-l="zh">「2015 年以前的波爾多還有幾瓶？哪些適合今年開？」</span>
+          <span data-l="en">“How many pre-2015 Bordeaux do I have, and which are ready to open this year?”</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <p class="kicker"><span data-l="zh">功能</span><span data-l="en">Features</span></p>
+      <h2><span data-l="zh">從記錄收藏，到私下出售</span><span data-l="en">From keeping track to selling privately</span></h2>
+      <p class="sub">
+        <span data-l="zh">一套工具管好整個酒窖。只想記錄收藏也很好用；要賣酒時，銷售功能已經準備好了。</span>
+        <span data-l="en">One place for your whole cellar. It’s great if you only want to keep track — and when you want to sell, the sales tools are already there.</span>
+      </p>
+      <div class="grid">
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg></div>
+          <h3><span data-l="zh">酒窖庫存</span><span data-l="en">Cellar inventory</span></h3>
+          <p><span data-l="zh">每瓶、每箱都有編號，記錄放在哪個酒櫃、哪一層。用 Excel 一次匯入，貼上標籤後用手機掃描就能入庫、出庫、盤點。</span><span data-l="en">Every bottle and case numbered, with the cabinet and rack it sits in. Import from Excel in one go, then scan labels with your phone to stock in, take out and count.</span></p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></div>
+          <h3><span data-l="zh">市場行情</span><span data-l="en">Market prices</span></h3>
+          <p><span data-l="zh">查價助手帶您逐款查詢 Wine-Searcher，一鍵記錄價格與來源，隨時知道整個酒窖現在值多少。</span><span data-l="en">A price helper walks you through Wine-Searcher wine by wine and records each price with its source, so you always know what your cellar is worth.</span></p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></div>
+          <h3><span data-l="zh">AI 酒窖助理</span><span data-l="en">AI cellar assistant</span></h3>
+          <p><span data-l="zh">用平常說話的方式問您的收藏：還有幾瓶、放在哪、哪些該喝了。AI 會說明答案的來源，而且不會自己更改任何資料。</span><span data-l="en">Ask about your collection in plain words: how many, where, what to drink soon. The AI shows where each answer comes from and never changes your data on its own.</span></p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.5 12a2 2 0 0 1-2 1.8h-9a2 2 0 0 1-2-1.8z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></div>
+          <h3><span data-l="zh">私人銷售</span><span data-l="en">Private sales</span></h3>
+          <p><span data-l="zh">挑選要賣的酒、設定售價，給指定的客人看。從詢價、訂單、出貨到發票，一路都記錄清楚。</span><span data-l="en">Choose which wines to offer, set your prices and show them to the customers you pick. Requests, orders, delivery and invoices are all tracked.</span></p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div>
+          <h3><span data-l="zh">客人專屬頁面</span><span data-l="en">Customer portal</span></h3>
+          <p><span data-l="zh">客人在手機上看到您為他準備的酒單並直接下單。成本、存放位置和其他客人的資料，永遠不會出現在客人頁面。</span><span data-l="en">Your customers browse the wines you offered them on their phone and order there. Your costs, cellar locations and other customers are never shown.</span></p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-6h6v6"/></svg></div>
+          <h3><span data-l="zh">代客寄放</span><span data-l="en">Customer storage</span></h3>
+          <p><span data-l="zh">客人的酒寄放在您這裡？記錄每瓶屬於誰、何時存入與取出，並可設定免費期與寄放費用。</span><span data-l="en">Keeping wine for your customers? Record whose each bottle is, when it came in and left, with free periods and storage charges you set.</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <p class="kicker"><span data-l="zh">適合誰</span><span data-l="en">Who it’s for</span></p>
+      <h2><span data-l="zh">收藏也好，出售也行</span><span data-l="en">For collecting, and for selling</span></h2>
+      <p class="sub"><span data-l="zh">先從庫存開始，需要時再打開銷售功能。</span><span data-l="en">Start with your inventory; turn on sales when you need them.</span></p>
+      <div class="split">
+        <div class="card who">
+          <h3><span data-l="zh">藏酒人</span><span data-l="en">Collectors</span></h3>
+          <ul>
+            <li><span data-l="zh">知道每瓶酒在哪裡，不再翻箱找酒</span><span data-l="en">Know where every bottle is — no more digging through cases</span></li>
+            <li><span data-l="zh">掌握買價與現在的市場價值</span><span data-l="en">See what you paid and what it’s worth today</span></li>
+            <li><span data-l="zh">家人或幫手可以用手機協助入庫、盤點</span><span data-l="en">Family or helpers can stock in and count from their phones</span></li>
+          </ul>
+        </div>
+        <div class="card who sell">
+          <h3><span data-l="zh">也賣酒的藏家與私人酒商</span><span data-l="en">Collectors who sell, and private merchants</span></h3>
+          <ul>
+            <li><span data-l="zh">給熟客專屬酒單，私下成交</span><span data-l="en">Private wine lists for your regular customers</span></li>
+            <li><span data-l="zh">訂單、發票、客人寄放一次管好</span><span data-l="en">Orders, invoices and customer storage in one place</span></li>
+            <li><span data-l="zh">員工權限分明：誰能看成本、誰能改價格</span><span data-l="en">Clear staff permissions: who sees costs, who changes prices</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <p class="kicker"><span data-l="zh">您的資料</span><span data-l="en">Your data</span></p>
+      <h2><span data-l="zh">放在雲端，或放在您自己的電腦</span><span data-l="en">In the cloud, or on your own computer</span></h2>
+      <p class="sub"><span data-l="zh">依您的習慣選擇。兩種方式都有同樣的功能與保護。</span><span data-l="en">Choose what suits you. Both come with the same features and protections.</span></p>
+      <div class="trust">
+        <div><b><span data-l="zh">雲端或自架</span><span data-l="en">Cloud or self-hosted</span></b><span><span data-l="zh">每位客戶的資料各自獨立存放。</span><span data-l="en">Every client’s data is kept separately.</span></span></div>
+        <div><b><span data-l="zh">權限控管</span><span data-l="en">Permissions</span></b><span><span data-l="zh">成本、利潤與客戶資料，只給您允許的人看。</span><span data-l="en">Costs, profit and customers only for the people you allow.</span></span></div>
+        <div><b><span data-l="zh">完整紀錄</span><span data-l="en">Full history</span></b><span><span data-l="zh">每一次修改都記下是誰、何時、改了什麼。</span><span data-l="en">Every change records who, when and what.</span></span></div>
+        <div><b><span data-l="zh">中英雙語</span><span data-l="en">Two languages</span></b><span><span data-l="zh">繁體中文與英文，隨時切換。</span><span data-l="en">Traditional Chinese and English, switch any time.</span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="join" id="join">
+    <div class="wrap">
+      <p class="kicker"><span data-l="zh">搶先體驗</span><span data-l="en">Early access</span></p>
+      <h2><span data-l="zh">上線時第一個通知您</span><span data-l="en">Be the first to know</span></h2>
+      <p class="sub"><span data-l="zh">我們正與台灣的第一批藏酒人一起測試。留下 email，開放時我們會通知您。</span><span data-l="en">We’re testing with our first collectors in Taiwan. Leave your email and we’ll let you know when it opens.</span></p>
+      <form id="signup">
+        <input type="email" name="email" required autocomplete="email" placeholder="you@example.com" aria-label="Email" />
+        <button class="btn primary" type="submit"><span data-l="zh">通知我</span><span data-l="en">Notify me</span></button>
+      </form>
+      <p class="thanks" id="thanks"><span data-l="zh">謝謝！請在開啟的郵件中按「傳送」完成登記。</span><span data-l="en">Thank you! Press “Send” in the email that opened to finish.</span></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="word" style="font-size:20px"><i>My Wine</i>Corks</span>
+    <span class="sp"></span>
+    <span>© <span id="yr">2026</span> Getfocus · MyWineCorks.com</span>
+  </div>
+</footer>
+
+<script>
+  // Where sign-ups go. Until the site has its own form service, the form opens an email to this address.
+  const CONTACT_EMAIL = 'hello@mywinecorks.com';
+
+  const root = document.documentElement;
+  function setLang(l) {
+    root.lang = l;
+    document.querySelectorAll('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.set === l)));
+    try { localStorage.setItem('mwc-lang', l); } catch (e) {}
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('mwc-lang'); } catch (e) {}
+  setLang(saved || (/^zh/i.test(navigator.language || '') ? 'zh-TW' : 'en'));
+  document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.set)));
+
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  document.getElementById('signup').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = e.target.email.value.trim();
+    const zh = root.lang === 'zh-TW';
+    const subject = zh ? 'MyWineCorks 上線通知' : 'MyWineCorks launch notice';
+    const body = (zh ? '請在 MyWineCorks 上線時通知我：' : 'Please let me know when MyWineCorks launches: ') + email;
+    location.href = 'mailto:' + CONTACT_EMAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    document.getElementById('thanks').style.display = 'block';
+  });
+</script>
+</body>
+</html>
